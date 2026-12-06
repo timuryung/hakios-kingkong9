@@ -25,7 +25,7 @@ def linux(path):
     path = Path(path).resolve()
     # Ask WSL to translate, with an argument vector rather than shell interpolation.
     return subprocess.run(['wsl.exe', '-d', 'Ubuntu', '--exec', 'wslpath', '-a', str(path)],
-                          check=True, capture_output=True, text=True, timeout=30).stdout.strip()
+                          check=True, capture_output=True, text=True, timeout=120).stdout.strip()
 
 
 def run(*args, stdout=None):

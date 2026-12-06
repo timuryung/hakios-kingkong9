@@ -8,9 +8,11 @@ The script has host fixture tests; it has **not been run on a second, factory-fr
 
 A new [installer development preview](INSTALLER.md) automates subsequent staged storage, Android fallback checks and boot/recovery operations when supplied with a matching validated boot build. The [automated image builder](BUILDER.md) supplies target-specific packaging and fresh emulator tests from qualified private inputs. Neither tool claims fresh-device hardware qualification.
 
+For automatic downloads, component reconstruction and the combined build/install launcher after unlock/root preparation, use [QUICKSTART.md](QUICKSTART.md). The preparation-only tool described here remains available separately.
+
 ## 1. Prepare the PC and keep a recovery route
 
-- Use Python 3.10 or newer and official [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools). The script uses only Python's standard library. WSL/Linux build tools are needed later to build XNU, not for inventory or backup.
+- Use Python 3.10 or newer and official [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools). The script uses only Python's standard library. WSL/Linux build tools are needed later for component reconstruction and loader compilation, not for inventory or backup.
 - Keep the exact official firmware package for your phone, its checksums, and its vendor recovery procedure. Obtain this from CUBOT/support; this repository does not supply a firmware download. Do not substitute a similarly named KingKong model or blindly flash V33 over a different build.
 - Back up personal data separately before unlocking. The preparation script does not back up apps, accounts, photos, encryption keys, or userdata.
 - Charge above 50%, keep a reliable USB connection, and finish Android updates before capturing or modifying partitions. Avoid an OTA during the port experiment; it can change the shared layout and break the fallback.
@@ -116,13 +118,13 @@ The expected values are `_b` and `1`; observe that Android actually works. Retur
 
 ## 6. Plan, build and install with the preview
 
-Continue with [INSTALLER.md](INSTALLER.md) for the private storage plan, then [BUILDER.md](BUILDER.md) for the `build-image` command. It recompiles the loader, uses your saved Android return kernel/ramdisk, computes this phone's GPT/storage bindings, generates its device tree, and runs fresh tests before attachment. Kernel, helper and system inputs must match the qualified hashes; they are not supplied in this repository.
+Continue with [INSTALLER.md](INSTALLER.md) for the private storage plan, then [BUILDER.md](BUILDER.md) for the `build-image` command. It recompiles the loader, uses your saved Android return kernel/ramdisk, computes this phone's GPT/storage bindings, generates its device tree, and runs fresh tests before attachment. Kernel, helper and system inputs must match the qualified hashes; [the setup launcher](QUICKSTART.md) now obtains/reconstructs them automatically.
 
 The staged installer checks physical Fastboot recovery, prepares a B fallback map only for the supported factory pattern, and requires actual Android B/A boot tests. It installs the bundle into verified unused space without moving Android extents, verifies readback, boot-tests both slots again, then runs a timed A trial and restores normal A. Preserve its plan and journal for interrupted-install recovery. Do not manually repair an incomplete B map by copying another phone's metadata.
 
 The historical `kingkong9-assessment` build/flash scripts still contain development-specific defaults and placeholder paths. Use the new `tools/fresh_phone.py`, `tools/install_port.py` and `tools/build_device.py` workflows instead. The shared ARM64 test scripts now accept private builder contexts when launched by `build-image`.
 
-The automated flow has host tests; it has not been installed on a second stock phone. A qualified component package, fresh-device installation and physical recovery tests remain release requirements. Keep a supervised recovery path ready and do not bypass a failed check.
+The automated flow has host tests; it has not been installed on a second stock phone. Fresh-device installation and physical recovery tests remain release requirements. Keep a supervised recovery path ready and do not bypass a failed check.
 
 ## Recovery principles
 

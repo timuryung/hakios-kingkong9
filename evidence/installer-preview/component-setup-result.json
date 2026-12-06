@@ -1,0 +1,55 @@
+{
+  "scope": "Host validation only; no fresh-phone installation or native test of the public kernel.",
+  "kit": {
+    "bytes": 9916981,
+    "sha256": "6a9a5f2a29623dfb90d42df870821cb80dc221a4e559c07b0ee67f28acf04eb9"
+  },
+  "public_kernel": {
+    "bytes": 14624504,
+    "sha256": "913adc048c10b6ad64796fcb6cd60e1c8a957ad662ac6f810fbcca1a8767bde3"
+  },
+  "kernel_metadata_change": {
+    "reference_sha256": "0c911b67b819ab18d5127063e60f9bc602b9532ef2e0a383d3bc09d4f78e670f",
+    "metadata_field_count": 231,
+    "byte_length_unchanged": true,
+    "all_bytes_outside_metadata_fields_unchanged": true
+  },
+  "reconstructed_apfs": {
+    "root.apfs": {
+      "bytes": 4194304,
+      "sha256": "1d44850f1b99d99bbbd8ab901a3317f1af8ddff619bf6804c75803b3ba44641c"
+    },
+    "root-controls.apfs": {
+      "bytes": 5906432,
+      "sha256": "08fb3ef15f2fd8e5afc96620e89e2e925e32b50d0e5fd670de0a15a6e59d9ad0"
+    },
+    "system.apfs": {
+      "bytes": 2476732416,
+      "sha256": "023449a0d56c72a9641ee72639e47950475f4e5071bed3fc4bdae9f3cbcf38c4"
+    }
+  },
+  "clean_apple_extraction_and_apfs_rebuild": true,
+  "reconstruction_scope": "Three APFS images rebuilt from fresh extraction of hash-verified cached Apple DMGs. Release helper blobs are unchanged; the public kernel was validated separately.",
+  "live_apple_zip_member_headers_verified": 3,
+  "live_download_verified": {
+    "name": "cryptex-app.dmg",
+    "sha256": "6b9d1f09e9b181cd4524df4cebe33be33000cb14bfd06ab4deb50590507a04e5"
+  },
+  "large_apple_inputs_tested_from_verified_cache": true,
+  "windows_wsl_completed_cache_copy_integration_passed": true,
+  "known_private_identifiers_and_common_secret_patterns_absent_from_kit": true,
+  "host_tests_passed": 90,
+  "generated_image_sha256": "a00b743e3952a894919f60d6e646f2c620d49d3793791c98e18f6e2bc73ed1a0",
+  "image_suites": {
+    "ufs-tests.json": 58,
+    "full-system-boundary-tests.json": 5,
+    "emulator-tests.json": 9
+  },
+  "isolated_boundary_and_full_image_cases": true,
+  "unsigned_avb_verified": true,
+  "target_bound_attachment_verified": true,
+  "timed_runtime_seconds": 900,
+  "device_commands_executed": false,
+  "fresh_phone_installation_qualified": false,
+  "public_kernel_native_tested": false
+}

@@ -143,7 +143,7 @@ def target_config(plan, backup, profile):
 
 
 def flatten(kernel, profile, cfg, nodes, mac, seconds):
-    need(sha(kernel) == profile['xnu_sha256'], 'Unqualified XNU kernel')
+    need(sha(kernel) in (profile['xnu_sha256'], profile.get('public_kernel_sha256')), 'Unqualified XNU kernel')
     # These segment locations and symbols belong to the hash-pinned Mach-O input.
     lo = min(s[1] for s in profile['flat_segments'])
     flat = bytearray(cfg['XNU_FLAT_SIZE'])
@@ -190,7 +190,7 @@ def build(install, kernel_path, helper_path, system_path, output, seconds):
     backup = install.backup
     cfg = target_config(install.plan, backup, profile)
     kernel, helper = kernel_path.read_bytes(), helper_path.read_bytes()
-    need(sha(kernel) == profile['xnu_sha256'], 'Unqualified XNU kernel')
+    need(sha(kernel) in (profile['xnu_sha256'], profile.get('public_kernel_sha256')), 'Unqualified XNU kernel')
     need(sha(helper) == profile['carrier_sha256'] and len(helper) == cfg['PROBE_UFS_BULK_BYTES'], 'Unqualified helper image')
     need(system_path.stat().st_size == INPUTS['system.apfs'][0] and digest_file(system_path) == INPUTS['system.apfs'][1], 'Unqualified system image')
     need(digest_file(install.folder / 'darwin-system.bundle') == install.plan['bundle_sha256'], 'Planned system bundle changed')
@@ -263,7 +263,7 @@ def build(install, kernel_path, helper_path, system_path, output, seconds):
          disjoint(profile['loader_base'], span, cfg['PROBE_UFS_OLD_RAM_START'], cfg['PROBE_UFS_OLD_RAM_END'] - cfg['PROBE_UFS_OLD_RAM_START']), 'Loader overlaps reserved work windows')
     (out / 'uncompressed.bin').write_bytes(blob)
     report = dict(checkpoint=54, config=cfg, image_sha256=sha(image), image_bytes=len(image),
-        xnu_sha256=profile['xnu_sha256'], kernel_symbols=profile['kernel_symbols'], flat_segments=profile['flat_segments'],
+        xnu_sha256=sha(kernel), kernel_symbols=profile['kernel_symbols'], flat_segments=profile['flat_segments'],
         loader_base=profile['loader_base'], loaded_reservation_bytes=span, payload_offset=payload_offset,
         required_super_sha256=install.plan['prefixes']['installed'], carrier_sha256=profile['carrier_sha256'],
         ufs_driver_source_sha256=source_hashes['ufs_cold_readonly.h'], ramdisk_preserved=True, android_kernel_preserved=True,

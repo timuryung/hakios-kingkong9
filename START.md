@@ -88,7 +88,7 @@ This release does not yet provide a validated fresh-device installer. Preparatio
 1. Back up the device, obtain its exact official firmware, unlock the bootloader, establish rooted Android A and verify hardware Fastboot recovery. Unlocking can erase user data.
 2. Capture its actual boot/vendor_boot headers, GPT and all logical-partition metadata copies, RAM reservations, DT, display and input configuration. Validate that the tested assumptions match.
 3. Make both Android slots bootable and boot-test each. On the development phone the factory layout needed repair; copying boot A to B alone did not establish a working fallback.
-4. Build XNU and the helper from source with separately supplied SDK/system inputs. Follow the KingKong-specific checkpoint and memory-layout validation. The board TOML draft is not a finished device package.
+4. Use [automatic component setup](QUICKSTART.md) and the [device-specific builder](BUILDER.md), or build the qualified XNU/helper inputs separately. The launcher downloads/reconstructs components and validates the target memory/storage layout; the board TOML draft alone is not a finished device package.
 5. Plan and independently verify space for the read-only `darwin` logical partition and APFS bundle. The tested setup changed shared super metadata and used free space; this is separate from the later boot_a-only test cycle. Do not copy another phone's LP metadata, GPT or hardcoded storage offsets.
 6. Validate/read back the installed bundle, preserve Android mappings, and boot-test Android A and B again. Save the successful install journal and the exact metadata/bundle hashes.
 7. Build the interactive image, pass its host/emulator checks, then run a short supervised trial with the recovery path ready.

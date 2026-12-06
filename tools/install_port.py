@@ -396,7 +396,8 @@ class Installer:
         need(build['checkpoint'] == 54 and build['ufs_system_root'] and build['full_partition_image_with_consistent_unsigned_avb'], 'Unsupported boot build')
         need(build['memory_ranges_checked'] and build['android_kernel_preserved'] and build['ramdisk_preserved'], 'Build lacks memory/Android return validation')
         need(build['required_super_sha256'] == self.plan['prefixes']['installed'], 'Build targets a different shared storage layout')
-        need(build['xnu_sha256'] == '0c911b67b819ab18d5127063e60f9bc602b9532ef2e0a383d3bc09d4f78e670f', 'Unqualified XNU kernel')
+        need(build['xnu_sha256'] in ('0c911b67b819ab18d5127063e60f9bc602b9532ef2e0a383d3bc09d4f78e670f',
+                                   '913adc048c10b6ad64796fcb6cd60e1c8a957ad662ac6f810fbcca1a8767bde3'), 'Unqualified XNU kernel')
         need(build['timed_runtime_seconds'] in (300, 900) and build['gpu_render_requested'] and
              build['native_buttons_mode'] == 2 and build['native_ft_touch'], 'Unsupported runtime or input/GPU configuration')
         need(not any(value for key, value in build.items() if key.startswith('wifi_')), 'Wi-Fi experiments are not installable releases')

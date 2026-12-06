@@ -24,6 +24,7 @@ image clean: tools/apfs/check-image.sh).  Hard links are not made: a name is a f
 """
 import argparse
 import concurrent.futures
+from collections import deque
 import hashlib
 import os
 import stat
@@ -33,6 +34,27 @@ import unicodedata
 import zlib
 
 BS = 4096
+
+
+def bounded_map(pool, function, items, limit):
+    """Preserve input order without retaining a whole system image in futures."""
+    if limit < 1:
+        raise ValueError('compression queue must be positive')
+    iterator = iter(items)
+    pending = deque()
+    for _ in range(limit):
+        try:
+            pending.append(pool.submit(function, next(iterator)))
+        except StopIteration:
+            break
+    while pending:
+        future = pending.popleft()
+        yield future.result()
+        try:
+            pending.append(pool.submit(function, next(iterator)))
+        except StopIteration:
+            pass
+
 XID = 1
 OID_NX = 1
 OID_RESERVED = 1024                     # the first object id that is not reserved
@@ -331,10 +353,13 @@ class Volume:
             node.size = os.path.getsize(node.source)
         forks = iter(())
         if self.compress:
-            # compressed by as many processes as there are processors, taken in the files' order
-            pool = concurrent.futures.ProcessPoolExecutor()
-            forks = pool.map(compressed_fork, [n.source for n in files if n.size > 0 and not self.is_plain(n)],
-                             chunksize=16)
+            # Bound both parallelism and queued results on fresh installer hosts.
+            jobs = int(os.environ.get('HAKIOS_APFS_JOBS', '4'))
+            if not 1 <= jobs <= 16:
+                raise ValueError('HAKIOS_APFS_JOBS must be between 1 and 16')
+            pool = concurrent.futures.ProcessPoolExecutor(max_workers=jobs)
+            forks = bounded_map(pool, compressed_fork,
+                                (n.source for n in files if n.size > 0 and not self.is_plain(n)), 2 * jobs)
         for node in files:
             if node.size == 0:
                 continue
