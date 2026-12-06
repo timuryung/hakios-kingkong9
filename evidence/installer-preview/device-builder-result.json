@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "scope": "Host-only build using historical captures plus synthetic identity/GPT GUID; not a fresh hardware observation.",
+  "image_sha256": "85ee21451d446aed84b7cd7a9494cd52cd24480fed010db5109618b843bdc050",
+  "runtime_seconds": 900,
+  "source_profile_sha256": "13a4a1230754a1ec52c85383765a5a1814c5b367780a867363a9af7db2241477",
+  "host_tests_passed": 63,
+  "suites": {
+    "ufs-tests.json": {
+      "passed": 58,
+      "sha256": "82f09bb0f02d434cfccb8ebf91c85dd792f3e846bbe728028d0976a3a71df8c3"
+    },
+    "full-system-boundary-tests.json": {
+      "passed": 5,
+      "sha256": "372082bbebda15f06257b3f95493f0183c3d471aa3eda66c04f2290b93a8dfb4"
+    },
+    "emulator-tests.json": {
+      "passed": 9,
+      "sha256": "50bab71dc913d4a95116c70ede02edc2f530d83acde39b9f09fef5aaf8fd0422"
+    }
+  },
+  "fresh_image_suite_processes": 9,
+  "synthetic_target_identity": true,
+  "gpt_checksum_differs_from_reference": true,
+  "android_return_kernel_and_ramdisk_preserved": true,
+  "avb_verified": true,
+  "installer_attachment_passed": true,
+  "offline_fixture_device_access_rejected": true,
+  "explicit_no_shell_compiler_special_path_reproduced_loader": true,
+  "device_commands_executed": false,
+  "fresh_device_boot_tested": false,
+  "supplied_component_inputs_required": true,
+  "android_b_hardware_boot_tested_by_this_run": false
+}

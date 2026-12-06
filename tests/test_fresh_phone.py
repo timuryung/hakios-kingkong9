@@ -48,7 +48,7 @@ class FakeDevice:
         self.commands = []
         self.bad_hash = False
         self.reads = []
-        self.meta = geometry() + bytes(fp.super_geometry(geometry()) - 12288)
+        self.meta = geometry() + bytes(1048576 - 12288)
 
     def run(self, *args, **kwargs):
         if args == ("get-state",):
@@ -57,6 +57,8 @@ class FakeDevice:
 
     def shell(self, command, root=False, timeout=60):
         self.commands.append(command)
+        if command == "cat /sys/class/net/wlan0/address":
+            return b"02:10:20:30:40:50\n"
         if command.startswith("getprop "):
             return self.props[command.split()[1]].encode()
         if command == "dumpsys battery":

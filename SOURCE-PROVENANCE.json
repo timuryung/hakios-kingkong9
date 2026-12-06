@@ -3,11 +3,16 @@
   "date": "2026-12-06",
   "upstream": "https://github.com/oosexgang/xnu-kernel-mtk-helio",
   "upstream_commit": "fa0e15fe6a991a0ec28157a934103c65b8f86038",
-  "source_scope": "Current working source snapshot; tested gpu-v9 binary evidence is separately identified. Not a reproducible binary release.",
+  "source_scope": "Source snapshot with automatic component reconstruction. Kernel/helper binaries are supplied separately; a full source-to-binary rebuild is not claimed. Original native evidence remains separately identified.",
   "export_changes": [
     "Personal identifiers/host paths replaced",
     "Public runner uses HAKIOS_SERIAL environment variable",
-    "Added self-contained fresh-phone inventory/backup/verification tool, host fixture tests and FRESH-PHONE.md; no automated fresh-device installation"
+    "Added self-contained fresh-phone inventory/backup/verification tool, host fixture tests and FRESH-PHONE.md; no qualified fresh-device installation",
+    "Installer preview: strict V33 LP planner, journaled bounded storage executor, boot-image binding and timed boot-A workflow; requires a separately validated target-specific build",
+    "Bundled AOSP avbtool.py from the development toolchain with original copyright and license retained",
+    "Device-specific loader/image builder with fresh ARM64 tests and target-bound attachment",
+    "Automatic pinned component acquisition and local APFS reconstruction; separate open-source component kit; no Apple system/SDK redistribution",
+    "Bounded, ordered APFS compression queue to avoid retaining the full system in futures"
   ],
   "excludes": [
     "Apple system/SDK files",
@@ -19,5 +24,11 @@
   ],
   "skipped_upstream_files": [
     "fw-wifi (absolute development symlink)"
-  ]
+  ],
+  "component_release": {
+    "tag": "v0.2.0-components-preview",
+    "kit_sha256": "6a9a5f2a29623dfb90d42df870821cb80dc221a4e559c07b0ee67f28acf04eb9",
+    "apple_system_images_distributed": false,
+    "fresh_phone_installation_qualified": false
+  }
 }

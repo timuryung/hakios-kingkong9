@@ -9,6 +9,8 @@
 *.elf
 *.log
 *.zip
+*.bundle
+installer-work/
 __pycache__/
 .env
 .env.*

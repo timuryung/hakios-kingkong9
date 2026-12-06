@@ -4,7 +4,9 @@ Experimental MediaTek MT6789 / Helio G99 port by **Timurara**. Tested on CUBOT V
 
 This is a **source and development-evidence release**, not a universal flashable installer. The tested route starts from slot A, loads APFS images through UFS, and returns to Android after a bounded run. Slot B was separately boot-tested as an Android fallback. Both slots share Android system storage; B is not an independent backup of the whole phone.
 
-**Fresh phone: [Preparation guide and script](FRESH-PHONE.md).** Already provisioned: [Startup and Android recovery](START.md). The fresh-phone script automates inventory and recovery captures; full installation still requires device-specific storage/build work.
+**New owner: [Automatic component setup and installer preview](QUICKSTART.md).** Complete [unlock/root and recovery preparation](FRESH-PHONE.md), then run `Install-KingKong9.ps1`. It downloads pinned inputs, reconstructs components locally, and builds this phone's own image. Already provisioned: [Startup and Android recovery](START.md).
+
+**Installer development preview:** [Staged installation and recovery](INSTALLER.md) implements fallback-map preparation, bounded system storage installation, A/B boot tests and timed boot-A trials. The [automated image builder](BUILDER.md) creates and tests a target-specific image from private captures and hash-verified kernel/helper/system inputs. The [setup launcher](QUICKSTART.md) now obtains those inputs automatically. No fresh-phone installation has been qualified.
 
 ## Tested status
 

@@ -1,6 +1,7 @@
 """Execute the actual cold-init ARM64 driver with strict command and DMA bounds."""
-import argparse,hashlib,json,struct,subprocess,sys,re
+import argparse,hashlib,json,struct,subprocess,sys,re,os
 from pathlib import Path
+from builder_context import context_path, fixture, compile_test
 P=Path(__file__).resolve().parent;ROOT=P.parent
 sys.path.insert(0,str(ROOT/'.tools/probe-tests'))
 from unicorn import Uc,UC_ARCH_ARM64,UC_MODE_ARM,UC_HOOK_INSN
@@ -9,13 +10,17 @@ from checkpoint_ufs_cold_model import ColdUfsModel
 ap=argparse.ArgumentParser();ap.add_argument('--revision',default='ufs-apfs-v1');ap.add_argument('--checkpoint',type=int,default=52);args=ap.parse_args()
 assert re.fullmatch(r'ufs-system-(?:gpu|fb)-v[1-9][0-9]*',args.revision) or args.revision in ('ufs-cold-v6','ufs-apfs-v1','ufs-apfs-v2','ufs-apfs-v3','ufs-apfs-v4','ufs-system-v1','ufs-system-v2')
 candidate=P/(f'xnu-bringup/checkpoint-{args.checkpoint}-avb-'+args.revision)
-OUT=P/('storage-loader/cold-read-tests-'+(str(args.checkpoint)+'-' if args.revision.startswith('ufs-system') else '')+args.revision);OUT.mkdir(exist_ok=True)
+candidate=context_path('output',candidate)
+OUT=P/('storage-loader/cold-read-tests-'+(str(args.checkpoint)+'-' if args.revision.startswith('ufs-system') else '')+args.revision)
+if os.environ.get('KK9_BUILD_CONTEXT'):
+    OUT=context_path('output',OUT.parent)/'ufs-tests'
+OUT.mkdir(exist_ok=True)
 b=json.loads((candidate/'build-verification.json').read_text());cfg=dict(b['config'])
 system_image=None
 if b.get('ufs_system_root'):
     # Execute the same driver with a short second disk ending in 15 blocks.
     # Exact full-size end-boundary requests are covered separately below.
-    system_image=bytearray((P/'components/system.apfs').open('rb').read(3*65536-4096))
+    system_image=bytearray(context_path('system',P/'components/system.apfs').open('rb').read(3*65536-4096))
     struct.pack_into('<Q',system_image,40,len(system_image)//4096)
     h=0xcbf29ce484222325
     for byte in system_image:h=((h^byte)*0x100000001b3)&0xffffffffffffffff
@@ -63,15 +68,7 @@ void test_system_last(void){
 #endif
 '''
 (OUT/'test.c').write_text(source,newline='\n')
-linux=lambda p:'/mnt/c/'+str(p.relative_to('C:/')).replace('\\','/')
-out=linux(OUT);inc=linux(candidate)
-script=f'''set -euo pipefail
-clang --target=aarch64-linux-gnu -ffreestanding -nostdlib -fno-builtin -fno-stack-protector -mgeneral-regs-only -mstrict-align -Os -Wall -Wextra -Werror -I'{inc}' -c '{out}/test.c' -o '{out}/test.o'
-ld.lld --image-base=0 -Ttext=0x100000 -e test_start '{out}/test.o' -o '{out}/test.elf'
-nm -n '{out}/test.elf' > '{out}/symbols.txt'
-'''
-(OUT/'compile.sh').write_text(script,newline='\n')
-subprocess.run(['wsl.exe','-d','Ubuntu','--','bash',linux(OUT/'compile.sh')],check=True,timeout=180)
+compile_test(OUT,candidate)
 symbols={l.split()[-1]:int(l.split()[0],16) for l in (OUT/'symbols.txt').read_text().splitlines() if len(l.split())==3}
 scenarios={'success':(0,1,1,1),'wrong-cap':(1,1,0,0),'hce-off':(1,1,0,0),'busy':(1,1,0,0),'task-busy':(1,1,0,0),
  'hce-disable-stuck':(100,0,0,0),'hce-enable-stuck':(2,1,0,0),'uic-not-ready':(2,1,0,0),
@@ -86,7 +83,7 @@ scenarios={'success':(0,1,1,1),'wrong-cap':(1,1,0,0),'hce-off':(1,1,0,0),'busy':
  'reset-attention-once':(0,1,2,1),'reset-attention-repeated':(2,1,2,1),
  'reset-attention-other-sense':(2,1,1,1),'reset-attention-bad-length':(2,1,1,1),
  'reset-attention-fatal':(2,1,1,1),'reset-attention-ocs':(2,1,1,1)}
-measured=json.loads((P/'xnu-bringup/checkpoint-53-avb-ufs-snapshot/ufs-snapshot.json').read_text())
+measured=json.loads(fixture('ufs.json',P/'xnu-bringup/checkpoint-53-avb-ufs-snapshot/ufs-snapshot.json').read_text())
 bulk_image=(candidate/'carrier-root.apfs').read_bytes() if b.get('ufs_apfs_root') else None
 if bulk_image:
     assert hashlib.sha256(bulk_image).hexdigest()==b['carrier_sha256']

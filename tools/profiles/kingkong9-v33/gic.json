@@ -1,0 +1,16 @@
+{
+  "registers": {
+    "GICD_CTLR": 18,
+    "TYPER": 7930899,
+    "IIDR": 33649723,
+    "GICR0_TYPER": 32,
+    "WAKER": 0,
+    "GICR0_IGROUPR": 0,
+    "ISENABLER": 1140908031,
+    "IGRPMODR": 0
+  },
+  "complete": true,
+  "read_only": true,
+  "scope": "Historical development-phone MMIO fixture; not a target-device measurement.",
+  "source_image_sha256": "1adfaaa12540557ec6af2fb2d06331f90edee03388d365252ff921c3f5bed370"
+}

@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "release": "v0.2.0-components-preview",
+  "kit": {
+    "url": "https://github.com/timuryung/hakios-kingkong9/releases/download/v0.2.0-components-preview/kingkong9-components-v1.zip",
+    "bytes": 9916981,
+    "sha256": "6a9a5f2a29623dfb90d42df870821cb80dc221a4e559c07b0ee67f28acf04eb9"
+  },
+  "apple": {
+    "url": "https://updates.cdn-apple.com/2023SpringFCS/fullrestores/032-85130/6AB0D10A-8AF9-4F6C-8CF5-A1B315CABE88/iPhone10,3,iPhone10,6_16.5_20F66_Restore.ipsw",
+    "archive_bytes": 6165698198,
+    "files": {
+      "cryptex-app.dmg": {
+        "method": 8,
+        "compressed_bytes": 2379179,
+        "bytes": 10485760,
+        "zip_header_offset": 0,
+        "member": "096-03536-083.dmg",
+        "sha256": "6b9d1f09e9b181cd4524df4cebe33be33000cb14bfd06ab4deb50590507a04e5"
+      },
+      "rootfs.dmg": {
+        "method": 0,
+        "compressed_bytes": 4728546953,
+        "bytes": 4728546953,
+        "zip_header_offset": 94323815,
+        "member": "096-04088-077.dmg",
+        "sha256": "64354ba3475d3c34d6fc531f75585a7b24af0fdb7a3a8a2bdf95c7f351a3f290"
+      },
+      "cryptex-os.dmg": {
+        "method": 8,
+        "compressed_bytes": 1094826706,
+        "bytes": 2726297600,
+        "zip_header_offset": 4822870835,
+        "member": "096-04666-078.dmg",
+        "sha256": "2279bf443856fcb6a3f00b1fa06a32ba02a66fdf6ab6b12019462c7498aafdd3"
+      }
+    }
+  },
+  "components": {
+    "xnu-arm64.experimental.macho": {
+      "sha256": "913adc048c10b6ad64796fcb6cd60e1c8a957ad662ac6f810fbcca1a8767bde3",
+      "bytes": 14624504
+    },
+    "root.apfs": {
+      "bytes": 4194304,
+      "sha256": "1d44850f1b99d99bbbd8ab901a3317f1af8ddff619bf6804c75803b3ba44641c"
+    },
+    "root-controls.apfs": {
+      "bytes": 5906432,
+      "sha256": "08fb3ef15f2fd8e5afc96620e89e2e925e32b50d0e5fd670de0a15a6e59d9ad0"
+    },
+    "system.apfs": {
+      "bytes": 2476732416,
+      "sha256": "023449a0d56c72a9641ee72639e47950475f4e5071bed3fc4bdae9f3cbcf38c4"
+    }
+  }
+}

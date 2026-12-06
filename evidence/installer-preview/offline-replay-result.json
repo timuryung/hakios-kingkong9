@@ -1,0 +1,13 @@
+{
+  "offline_only": true,
+  "phone_commands_executed": false,
+  "fresh_device_tested": false,
+  "factory_fallback_reproduced_byte_for_byte": true,
+  "installed_metadata_reproduced_byte_for_byte": true,
+  "system_bundle_reproduced_byte_for_byte": true,
+  "target_boot_build_binding_passed": true,
+  "avb_verified": true,
+  "fixture_cannot_access_phone": true,
+  "bundle_offset": 6397362176,
+  "scope": "Historical private artifacts and synthetic backup fixture; no fresh-device claim"
+}

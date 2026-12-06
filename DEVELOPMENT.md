@@ -4,6 +4,8 @@ The public tree preserves the original workspace layout so relative source impor
 
 The new [fresh-phone preparation tool](tools/fresh_phone.py) is self-contained: Python 3.10+, official ADB and a device serial. It automates inventory, rooted recovery captures and offline integrity verification, with 13 synthetic host tests. Follow [FRESH-PHONE.md](FRESH-PHONE.md); it does not implement the remaining storage/build/flash stages.
 
+The [installer preview](INSTALLER.md) adds a reusable staged storage/boot executor and strict LP planner, with failure-injection tests. The [device-specific image builder](BUILDER.md) now recompiles the loader, regenerates target identity/storage bindings, preserves that phone's Android return payload, and runs fresh image suites before attachment. It consumes hash-pinned kernel/helper binaries; it does not yet prove their independent reproducible builds. A second-device installation and physical recovery test remain release gates.
+
 ## Components
 
 | Area | Source |
@@ -52,3 +54,7 @@ No native scan, association, DHCP, Internet connection or iOS Wi-Fi service is e
 Hardware-result JSON, emulator results and user observations are separate evidence. The latest gpu-v9 parser confirms real GL triangle readback and GPU cleanup, but reports `coreanimation_gpu_backend_verified: false`; a smoother UI reported by the user does not override that narrower automated finding. Volume-control response does not prove speaker audio.
 
 Earlier upstream docs describe another phone. The current KingKong-specific entry point is the root [README](README.md) and [startup guide](START.md).
+
+## Automatic component preview
+
+[QUICKSTART.md](QUICKSTART.md) describes pinned downloads and local APFS reconstruction using a separate open-source binary kit. This removes manual component collection for the supported profile; it does not establish a source-to-binary reproducible XNU/Mesa build or fresh-phone qualification. Public-kernel diagnostic/build metadata changes are recorded separately from original native evidence. The component recipe caps APFS compression at two workers and bounds queued results while preserving output order.
