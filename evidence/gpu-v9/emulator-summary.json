@@ -1,0 +1,42 @@
+{
+  "image_sha256": "af7626440b045e28eda46db1e41cee86617d8587297486fff47dc409c4d74515",
+  "cases": [
+    {
+      "case": "real-xnu-el1-return",
+      "passed": true
+    },
+    {
+      "case": "corrupt-apfs-load-declines-xnu",
+      "passed": true
+    },
+    {
+      "case": "failed-hs-change-declines-xnu",
+      "passed": true
+    },
+    {
+      "case": "corrupt-system-load-declines-xnu",
+      "passed": true
+    },
+    {
+      "case": "el2-declines-xnu",
+      "passed": true
+    },
+    {
+      "case": "corrupt-return-slot-declines-xnu",
+      "passed": true
+    },
+    {
+      "case": "zero-timer-declines-xnu",
+      "passed": true
+    },
+    {
+      "case": "unavailable-gic-declines-xnu",
+      "passed": true
+    },
+    {
+      "case": "changed-display-declines-drawing",
+      "passed": true
+    }
+  ],
+  "note": "Emulator checks only; hardware and user observations are separate files."
+}

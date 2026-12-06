@@ -1,0 +1,27 @@
+{
+  "codename": "kingkong9",
+  "brand": "CUBOT",
+  "device": "CUBOT KINGKONG 9",
+  "build_name": "V33 / XNU 8796 / experimental gpu-v9",
+  "soc": "Helio G99",
+  "soc_model": "MT6789",
+  "soc_vendor": "mediatek",
+  "darwin": "22.5.0",
+  "status": "home",
+  "repo": "https://github.com/timuryung/hakios-kingkong9",
+  "author": "Timurara",
+  "contact": "",
+  "website": "",
+  "features": {
+    "display": "yes",
+    "touch": "yes",
+    "buttons": "yes",
+    "gpu": "partial",
+    "wifi": "no",
+    "bluetooth": "unknown",
+    "audio": "no",
+    "cellular": "unknown",
+    "charging": "unknown"
+  },
+  "notes": "Experimental KingKong 9 port tested on CUBOT V33. Home screen, native FT8725 touch, power/volume controls, black screen during sleep and wake confirmed by the owner. Native Mali-G57 jobs and Mesa OpenGL triangle readback verified; smoother interaction reported. Full graphics/Metal compatibility is not established. Wi-Fi work is paused: ROM DMA works, but no scan, association or network connection. Speaker audio, Bluetooth, cellular, camera and iOS charging/battery integration are not established. START.md in the repository covers the verified 300-second slot-A test, timed Android return, saved-boot restoration and Fastboot fallback to previously boot-tested Android B. A/B share Android system storage; B is not an independent backup. Source/evidence release only: no Apple system image, vendor firmware or device backups. Fresh devices need measured storage preparation and their own validation; there is no universal one-click installer. The later Wi-Fi diagnostic candidate was never flashed. See README.md, START.md and DEVELOPMENT.md."
+}

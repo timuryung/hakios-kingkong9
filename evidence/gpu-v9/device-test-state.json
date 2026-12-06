@@ -1,0 +1,259 @@
+{
+  "before": [
+    "_a",
+    "1",
+    "enforcing"
+  ],
+  "checkpoint": 54,
+  "battery": 56,
+  "image_sha256": "af7626440b045e28eda46db1e41cee86617d8587297486fff47dc409c4d74515",
+  "candidate_flashed": true,
+  "after_probe": [
+    "_a",
+    "1",
+    "enforcing"
+  ],
+  "ufs_cold_result": [
+    0,
+    1,
+    2,
+    1,
+    3919825443434870731
+  ],
+  "ufs_native_read_result": [
+    0,
+    1,
+    2,
+    3919825443434870731
+  ],
+  "ufs_gpt_read_verified": true,
+  "ufs_controller_restored": false,
+  "ufs_handoff_safe": true,
+  "ufs_handoff_policy": "HCE and interrupts disabled; Android initializes the controller; not exact state restoration",
+  "ufs_cold_detail": {
+    "stage": 15,
+    "opcode": 1,
+    "uic_result": 0,
+    "ocs": 0,
+    "interrupt_status": 1045
+  },
+  "ufs_cold_errors": [
+    2147483664,
+    0,
+    0,
+    0,
+    0
+  ],
+  "ufs_cold_link_attempts": 1,
+  "ufs_cold_device_reset_results": [
+    0,
+    0
+  ],
+  "ufs_cold_init": [
+    2,
+    0
+  ],
+  "ufs_cold_response": [
+    553648640,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "ufs_cold_reset_attention_retries": 1,
+  "ufs_cold_reset_attention_response": [
+    553648640,
+    258,
+    20,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1208320,
+    100663296,
+    655360,
+    10498,
+    0,
+    0,
+    0,
+    0
+  ],
+  "ufs_bulk_result": [
+    0,
+    91,
+    5906432,
+    17806391037037613890,
+    880355
+  ],
+  "ufs_bulk_verified": true,
+  "ufs_apfs_root_mounted": false,
+  "ufs_bulk_timing": {
+    "prepare_ticks": 202507,
+    "wait_ticks": 659470,
+    "hash_ticks": 1650613,
+    "frequency": 13000000
+  },
+  "ufs_bulk_seconds": {
+    "prepare": 0.015577461538461538,
+    "wait": 0.05072846153846154,
+    "hash": 0.12697023076923078
+  },
+  "ufs_hs_result": {
+    "status": 0,
+    "mode": 17,
+    "upmcrs": 1,
+    "attribute": 5482
+  },
+  "ufs_hs_g1_verified": true,
+  "ufs_system_result": [
+    0,
+    37792,
+    2476732416,
+    14939168018944666141,
+    365726837,
+    692029771
+  ],
+  "ufs_system_verified": true,
+  "ufs_full_system_apfs_root_mounted": false,
+  "loader_watchdog": {
+    "mode": 125,
+    "length": 61440,
+    "status": 0,
+    "reloads": 301,
+    "configuration_preserved": 1
+  },
+  "fallback_b_booted": false,
+  "requested_xnu_checkpoint_seen": true,
+  "timed_return_banner_seen": true,
+  "helper_init_started": true,
+  "userspace_successful_checks": [
+    "sysctl: kernel identifies itself",
+    "mount a memory filesystem on /private/var",
+    "create the directories of the data volume",
+    "walk our image (readdir, lstat, readlink)",
+    "the system image has the dynamic linker",
+    "read a small file",
+    "follow a symlink to a directory",
+    "missing file gives ENOENT",
+    "creating a file gives EROFS",
+    "read a 300 KB file and verify every byte",
+    "seek into the middle and read",
+    "mmap the file and verify every byte (page-in)",
+    "create a file, write 100 KB, read it back",
+    "overwrite in the middle",
+    "append",
+    "truncate, then extend: the new part reads as zeros",
+    "rename",
+    "hard link, remove the first name",
+    "a removed file stays usable while it is open",
+    "symbolic link",
+    "directories: nest, refuse to remove a full one, rename, remove",
+    "shared mapping: what is stored through memory is seen by read()",
+    "and what write() stores is seen through the mapping",
+    "bind a local socket to a name",
+    "300 files in one directory: create, list, remove",
+    "64 MB of anonymous memory: touch every page, read it back",
+    "unmap it",
+    "fork",
+    "exec a second program from the image, collect its exit status",
+    "pipe from a child process",
+    "run a program through dyld and the shared cache",
+    "devfs is mounted on /dev",
+    "/dev/zero",
+    "/dev/null",
+    "/dev/random",
+    "sleep and wall clock agree"
+  ],
+  "userspace_failed_checks": [],
+  "xnu_framebuffer_backup_seen": true,
+  "xnu_framebuffer_restored": true,
+  "xnu_framebuffer_pixels_changed": true,
+  "xnu_framebuffer_service_started": true,
+  "kernel_watchdog_samples": [
+    {
+      "reloads": 1,
+      "mode": 125,
+      "length": 61440
+    },
+    {
+      "reloads": 56,
+      "mode": 125,
+      "length": 61440
+    },
+    {
+      "reloads": 57,
+      "mode": 125,
+      "length": 61440
+    },
+    {
+      "reloads": 58,
+      "mode": 125,
+      "length": 61440
+    },
+    {
+      "reloads": 59,
+      "mode": 125,
+      "length": 61440
+    },
+    {
+      "reloads": 60,
+      "mode": 125,
+      "length": 61440
+    }
+  ],
+  "kernel_watchdog_periodic_reload_seen": true,
+  "ufs_snapshot_complete": true,
+  "kernel_lockdown_reached": true,
+  "bootstrap_irq_guard_restored": true,
+  "ram_root_mounted": true,
+  "timer_state_restore_verified": true,
+  "gic_state_restore_verified": true,
+  "display_snapshot_complete": true,
+  "gpu_power_snapshot_complete": true,
+  "gpu_power_cycle_result": {
+    "up": {
+      "ok": 1,
+      "stage": 41,
+      "id": 2425552912,
+      "shaders": 5,
+      "mmu": 10288,
+      "tiler": 1,
+      "l2": 1
+    },
+    "down": {
+      "powered": 1,
+      "restored": 1,
+      "remaining_domains": 0
+    }
+  },
+  "gpu_power_cycle_verified": true,
+  "gpu_rail_snapshot_complete": true,
+  "framebuffer_console_drawn": true,
+  "framebuffer_pixels_restored": true,
+  "screen_visibility_confirmed_by_user": false,
+  "probe_marker_seen": true,
+  "flashed_bytes_verified": true,
+  "gic_snapshot_complete": true,
+  "after_restore": [
+    "_a",
+    "1",
+    "enforcing"
+  ],
+  "normal_rooted_a_restored": true,
+  "boot_b_stock_hash_verified": true,
+  "shared_super_unchanged": true,
+  "manual_recovery_required": false,
+  "verified_super_sha256": "c66d579bbaa8b0545bb8dc75a80983c042063603fa0bb32c1b3491adda50ad0e"
+}

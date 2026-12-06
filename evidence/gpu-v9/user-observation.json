@@ -1,0 +1,8 @@
+{
+  "image_sha256": "af7626440b045e28eda46db1e41cee86617d8587297486fff47dc409c4d74515",
+  "source": "User answered both volume/sleep test questions on 2026-12-06",
+  "volume_buttons_work_user_confirmed": true,
+  "black_screen_during_sleep_user_confirmed": true,
+  "normal_wake_user_confirmed": true,
+  "speaker_audio_output_tested": false
+}

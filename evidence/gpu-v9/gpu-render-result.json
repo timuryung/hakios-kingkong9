@@ -1,0 +1,163 @@
+{
+  "image_sha256": "af7626440b045e28eda46db1e41cee86617d8587297486fff47dc409c4d74515",
+  "kernel_sha256": "0c911b67b819ab18d5127063e60f9bc602b9532ef2e0a383d3bc09d4f78e670f",
+  "log_sha256": "235deb3fdf51d0ff94947ff38f410726afc4ea6258842e34ef0aad2e543c3f2d",
+  "kernel_graphics_service_verified": true,
+  "gpu_user_job_verified": true,
+  "gpu_statistics": [
+    [
+      6,
+      1,
+      4,
+      1401,
+      36605,
+      0
+    ],
+    [
+      6,
+      1,
+      4,
+      1608,
+      40161,
+      0
+    ],
+    [
+      6,
+      1,
+      4,
+      1670,
+      45010,
+      0
+    ],
+    [
+      6,
+      1,
+      4,
+      1713,
+      50987,
+      0
+    ]
+  ],
+  "sparse_mapping_jobs_verified": true,
+  "sparse_mapping_job_samples": [
+    4,
+    4,
+    4,
+    4,
+    4
+  ],
+  "sparse_mapping_addresses": [],
+  "triangle_readback": [
+    [
+      25,
+      65,
+      70,
+      121,
+      255
+    ],
+    [
+      25,
+      65,
+      70,
+      121,
+      255
+    ],
+    [
+      25,
+      65,
+      70,
+      121,
+      255
+    ],
+    [
+      25,
+      65,
+      70,
+      121,
+      255
+    ],
+    [
+      25,
+      65,
+      70,
+      121,
+      255
+    ]
+  ],
+  "gpu_triangle_readback_verified": true,
+  "gpu_gl_rendering_verified": true,
+  "coreanimation_gpu_backend_verified": false,
+  "coreanimation_contexts": [],
+  "coreanimation_summaries": [
+    [
+      "2200",
+      "277 calls, 50 draws and 213 triangles a frame on average; the most in one: 1771 calls, 1058 triangles; 16105 us a frame, of which 171 handing the commands on, 1536 waiting for the picture to be drawn and 2 copying it out, and before each 1019 making textures of IOSurfaces; 147 IOSurfaces were the textures' memory, 174 had to be copied; 47 shaders, 44 programs; biggest texture 1127 x 2438; 0 errors"
+    ],
+    [
+      "2400",
+      "291 calls, 53 draws and 235 triangles a frame on average; the most in one: 1771 calls, 1078 triangles; 16540 us a frame, of which 164 handing the commands on, 1507 waiting for the picture to be drawn and 2 copying it out, and before each 960 making textures of IOSurfaces; 161 IOSurfaces were the textures' memory, 176 had to be copied; 48 shaders, 45 programs; biggest texture 1127 x 2438; 0 errors"
+    ]
+  ],
+  "frame_rate_samples": [
+    [
+      73,
+      5032,
+      14,
+      13169
+    ],
+    [
+      44,
+      5878,
+      7,
+      14156
+    ],
+    [
+      45,
+      5016,
+      8,
+      13931
+    ],
+    [
+      93,
+      5519,
+      16,
+      13125
+    ],
+    [
+      63,
+      5015,
+      12,
+      13724
+    ],
+    [
+      95,
+      5037,
+      18,
+      12549
+    ],
+    [
+      80,
+      5030,
+      15,
+      12724
+    ],
+    [
+      37,
+      6097,
+      6,
+      12138
+    ],
+    [
+      103,
+      6337,
+      16,
+      12637
+    ]
+  ],
+  "frame_rate_scope": "Observed display submissions; idle intervals are not a controlled performance benchmark",
+  "accelerated_ios_ui_visually_verified": false,
+  "gpu_reset_verified": true,
+  "normal_rooted_a_restored": true,
+  "boot_b_hash_verified": true,
+  "super_metadata_prefix_verified": true
+}

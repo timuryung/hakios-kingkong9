@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "source_files": 842,
+  "python_files_parsed": 228,
+  "source_bytes": 8308418,
+  "new_document_local_links_checked": true,
+  "known_private_identifiers_absent": true,
+  "common_secret_patterns_absent": true,
+  "binary_images_excluded": true,
+  "reference_image_hash_checked": true,
+  "documented_host_tests": {
+    "bootimg_test.py": 7,
+    "loader_layout_test.py": 3,
+    "test_fresh_phone.py": 13
+  },
+  "firmware_or_phone_commands_executed": false,
+  "scope": "Local source/package validation before publishing; not fresh-phone installation certification or registry acceptance"
+}
