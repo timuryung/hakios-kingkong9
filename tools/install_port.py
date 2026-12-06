@@ -524,9 +524,13 @@ def main(argv=None):
     p = sub.add_parser('plan', help='Host-only storage plan and bundle from private captures and exact supplied APFS inputs')
     for option in ('backup', 'root-apfs', 'system-apfs', 'out'):
         p.add_argument('--' + option, type=Path, required=True)
-    for command in ('inspect', 'attach-build', 'install', 'verify-recovery', 'prepare-fallback', 'test-android', 'install-storage', 'rollback', 'boot-ios', 'recover-a'):
+    for command in ('inspect', 'build-image', 'attach-build', 'install', 'verify-recovery', 'prepare-fallback', 'test-android', 'install-storage', 'rollback', 'boot-ios', 'recover-a'):
         p = sub.add_parser(command); p.add_argument('--work', type=Path, required=True)
-        if command == 'attach-build':
+        if command == 'build-image':
+            for option in ('kernel', 'helper', 'system-apfs', 'out'):
+                p.add_argument('--' + option, type=Path, required=True)
+            p.add_argument('--seconds', type=int, choices=(300, 900), default=300)
+        elif command == 'attach-build':
             p.add_argument('--build', type=Path, required=True)
         elif command != 'inspect':
             p.add_argument('--adb', default='adb'); p.add_argument('--serial', required=True)
@@ -539,6 +543,12 @@ def main(argv=None):
             prepare(args); return 0
         with lock(args.work):
             install = Installer(args.work)
+            if args.command == 'build-image':
+                from build_device import build
+                need(install.journal['phase'] in ('planned', 'fallback-verified', 'installed-verified'), 'Finish interrupted installation/recovery first')
+                need(not (install.folder / 'candidate').exists(), 'A candidate is already attached')
+                output = build(install, args.kernel.resolve(), args.helper.resolve(), args.system_apfs.resolve(), args.out, args.seconds)
+                install.attach_build(output); return 0
             if args.command == 'inspect':
                 print(json.dumps({'plan_sha256': install.token, 'phase': install.journal['phase'],
                                   'fallback_repair_needed': install.plan['fallback_repair_needed'],
@@ -555,7 +565,7 @@ def main(argv=None):
             getattr(install, args.command.replace('-', '_') if args.command != 'prepare-fallback' else 'repair_fallback')()
             print('Completed stage:', install.journal['phase'])
         return 0
-    except (ValueError, OSError, KeyError, TypeError, AssertionError, struct.error, subprocess.SubprocessError) as exc:
+    except (ValueError, OSError, KeyError, TypeError, AssertionError, ImportError, struct.error, subprocess.SubprocessError) as exc:
         print('STOP:', exc, file=sys.stderr)
         print('Keep the work directory and journal. See INSTALLER.md for recovery; do not retry a new plan over an interrupted write.', file=sys.stderr)
         return 1

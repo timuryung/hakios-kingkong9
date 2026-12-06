@@ -1,6 +1,7 @@
 """Execute the packaged loader AND real XNU entry in ARM64 emulation."""
 import argparse,json,struct,sys,collections,re,time,hashlib,mmap
 from pathlib import Path
+from builder_context import context_path, fixture
 ROOT=Path(__file__).resolve().parent.parent
 sys.path.insert(0,str(ROOT/'.tools/probe-tests'))
 from unicorn import Uc,UC_ARCH_ARM64,UC_MODE_ARM,UC_HOOK_CODE,UC_TLB_CPU,UC_TLB_VIRTUAL,UC_HOOK_MEM_READ_UNMAPPED,UC_HOOK_MEM_WRITE_UNMAPPED,UC_PROT_READ
@@ -16,6 +17,7 @@ assert re.fullmatch(r'[a-z0-9-]*',args.revision)
 assert re.fullmatch(r'[a-z0-9-]*',args.batch_id)
 assert not args.case or re.fullmatch(r'[a-z0-9-]+',args.case)
 OUT=ROOT/f'kingkong9-assessment/xnu-bringup/checkpoint-{args.checkpoint}{"-avb" if args.variant=="avb" else ""}{"-"+args.revision if args.revision else ""}'
+OUT=context_path('output',OUT)
 report=json.loads((OUT/'build-verification.json').read_text()); cfg=report['config']
 blob=(OUT/'uncompressed.bin').read_bytes(); base=report['loader_base']
 span=report['loaded_reservation_bytes']; kernel_len,stub=struct.unpack_from('<QQ',blob,40)
@@ -26,7 +28,7 @@ apfs_symbols={}
 sparse_gpu_selftests=False
 display_tunable_symbols={}
 if report.get('ufs_apfs_root'):
-    kernel=(ROOT/'kingkong9-assessment/components/xnu-arm64.experimental.macho').read_bytes()
+    kernel=context_path('kernel',ROOT/'kingkong9-assessment/components/xnu-arm64.experimental.macho').read_bytes()
     if hashlib.sha256(kernel).hexdigest()!=report['xnu_sha256']:
         assert re.fullmatch(r'[0-9a-f]{64}',report['xnu_sha256'])
         kernel=(ROOT/'kingkong9-assessment/components/kernel-history'/(report['xnu_sha256']+'.macho')).read_bytes()
@@ -69,7 +71,7 @@ def run(name,el=1,corrupt=False,freq=24_000_000,gic_reject=False,bad_framebuffer
     gic=None
     if args.checkpoint>=21:
         from checkpoint_gic_model import InitGic
-        measured=json.loads((ROOT/'kingkong9-assessment/xnu-bringup/checkpoint-20-avb-gic-capture/gic-snapshot.json').read_text())
+        measured=json.loads(fixture('gic.json',ROOT/'kingkong9-assessment/xnu-bringup/checkpoint-20-avb-gic-capture/gic-snapshot.json').read_text())
         assert measured['complete'] and measured['read_only']
         if args.checkpoint>=27:
             from checkpoint_timer_model import PollTimerGic
@@ -184,9 +186,9 @@ def run(name,el=1,corrupt=False,freq=24_000_000,gic_reject=False,bad_framebuffer
         from checkpoint_ufs_cold_model import ColdUfsModel
         system_file=None;system_map=None
         if report.get('ufs_system_root'):
-            system_file=(ROOT/'kingkong9-assessment/components/system.apfs').open('rb')
+            system_file=context_path('system',ROOT/'kingkong9-assessment/components/system.apfs').open('rb')
             system_map=mmap.mmap(system_file.fileno(),0,access=mmap.ACCESS_COPY)
-        ufs_model=ColdUfsModel(uc,cfg,json.loads((ROOT/'kingkong9-assessment/xnu-bringup/checkpoint-53-avb-ufs-snapshot/ufs-snapshot.json').read_text()),
+        ufs_model=ColdUfsModel(uc,cfg,json.loads(fixture('ufs.json',ROOT/'kingkong9-assessment/xnu-bringup/checkpoint-53-avb-ufs-snapshot/ufs-snapshot.json').read_text()),
             scenario=bad_bulk if isinstance(bad_bulk,str) else 'bulk-corrupt-data' if bad_bulk else 'success',
             bulk_image=(OUT/'carrier-root.apfs').read_bytes() if report.get('ufs_apfs_root') else None,
             system_image=system_map,preload_system=bool(system_map),map_reset=not bool(gpu_power))
@@ -200,7 +202,7 @@ def run(name,el=1,corrupt=False,freq=24_000_000,gic_reject=False,bad_framebuffer
             if system_map:ufs_model.bind_preloaded_system(uc,loader_symbols['ucr_load_image'])
     elif 'PROBE_UFS_READ' in cfg:
         from checkpoint_ufs_model import UfsReadModel
-        ufs_model=UfsReadModel(uc,cfg,json.loads((ROOT/'kingkong9-assessment/xnu-bringup/checkpoint-53-avb-ufs-snapshot/ufs-snapshot.json').read_text()))
+        ufs_model=UfsReadModel(uc,cfg,json.loads(fixture('ufs.json',ROOT/'kingkong9-assessment/xnu-bringup/checkpoint-53-avb-ufs-snapshot/ufs-snapshot.json').read_text()))
     elif 'PROBE_UFS_BASE' in cfg:
         from unicorn import UC_HOOK_MEM_READ
         ufs_base=cfg['PROBE_UFS_BASE']
@@ -220,7 +222,7 @@ def run(name,el=1,corrupt=False,freq=24_000_000,gic_reject=False,bad_framebuffer
         for key in ('PROBE_OVL0','PROBE_OVL1'):
             uc.mem_map(cfg[key],4096,UC_PROT_READ)
         if 'PROBE_FB_BASE' in cfg:
-            display=json.loads((ROOT/'kingkong9-assessment/xnu-bringup/checkpoint-21-avb-display-read/display-snapshot.json').read_text())
+            display=json.loads(fixture('display.json',ROOT/'kingkong9-assessment/xnu-bringup/checkpoint-21-avb-display-read/display-snapshot.json').read_text())
             for r in display['registers']:
                 uc.mem_write(r['base']+r['offset'],struct.pack('<I',r['value']))
             if bad_framebuffer: uc.mem_write(cfg['PROBE_FB_OVL']+0x64,struct.pack('<I',16))

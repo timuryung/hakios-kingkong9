@@ -5,6 +5,7 @@ GPU register values/handshakes are synthetic, never hardware proof.
 """
 import json
 from pathlib import Path
+from builder_context import fixture
 from checkpoint_gpu_pmic_model import GpuPmicModel
 P=Path(__file__).resolve().parent/'xnu-bringup'
 class GpuPowerModel:
@@ -12,8 +13,8 @@ class GpuPowerModel:
         self.jobs=jobs
         self.ufs=None
         self.scenario=scenario;self.writes=[];self.reads=[];self.gpu_reads=[]
-        power=json.loads((P/'checkpoint-20-avb-gpu-state-v1/gpu-power-snapshot.json').read_text())
-        rails=json.loads((P/'checkpoint-20-avb-gpu-rails-v1/gpu-rail-snapshot.json').read_text())
+        power=json.loads(fixture('gpu-power.json',P/'checkpoint-20-avb-gpu-state-v1/gpu-power-snapshot.json').read_text())
+        rails=json.loads(fixture('gpu-rails.json',P/'checkpoint-20-avb-gpu-rails-v1/gpu-rail-snapshot.json').read_text())
         self.regs={r['base']+r['offset']:r['value'] for r in power['registers']}
         self.regs[0x10000050]=rails['clock_selection']
         self.before=dict(self.regs)

@@ -211,6 +211,11 @@ def capture_backup(device, folder, info):
             struct.unpack_from(">I", fdt, 4)[0] == len(fdt), "Invalid live FDT")
     save_file(folder, "hardware.dtb", fdt, records)
     save_file(folder, "iomem.txt", device.shell("cat /proc/iomem", root=True), records)
+    # Identity metadata only: this does not enable or configure Wi-Fi.
+    address = device.shell("cat /sys/class/net/wlan0/address", root=True)
+    require(re.fullmatch(rb"(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}\s*", address) is not None,
+            "Cannot capture Wi-Fi identity; keep the incomplete backup for diagnosis")
+    save_file(folder, "wifi-address.txt", address, records)
     after = inventory(device)
     after_snapshot = backup_guard(device, after)
     require(after["properties"] == info["properties"], "Phone identity/slot changed during capture")

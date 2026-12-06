@@ -1,0 +1,86 @@
+{
+  "registers": [
+    {
+      "base": 268460032,
+      "offset": 364,
+      "value": 4164557761
+    },
+    {
+      "base": 268460032,
+      "offset": 368,
+      "value": 4164557761
+    },
+    {
+      "base": 268460032,
+      "offset": 776,
+      "value": 4370
+    },
+    {
+      "base": 268460032,
+      "offset": 780,
+      "value": 4370
+    },
+    {
+      "base": 268460032,
+      "offset": 784,
+      "value": 4370
+    },
+    {
+      "base": 268460032,
+      "offset": 788,
+      "value": 4370
+    },
+    {
+      "base": 268439552,
+      "offset": 544,
+      "value": 0
+    },
+    {
+      "base": 268439552,
+      "offset": 552,
+      "value": 3859552262
+    },
+    {
+      "base": 268439552,
+      "offset": 592,
+      "value": 0
+    },
+    {
+      "base": 268439552,
+      "offset": 600,
+      "value": 299828224
+    },
+    {
+      "base": 268439552,
+      "offset": 1808,
+      "value": 0
+    },
+    {
+      "base": 268439552,
+      "offset": 1828,
+      "value": 228
+    },
+    {
+      "base": 268484608,
+      "offset": 616,
+      "value": 1009
+    },
+    {
+      "base": 268484608,
+      "offset": 620,
+      "value": 52297728
+    },
+    {
+      "base": 268484608,
+      "offset": 624,
+      "value": 1966080
+    },
+    {
+      "base": 268484608,
+      "offset": 628,
+      "value": 2147483649
+    }
+  ],
+  "scope": "Historical development-phone MMIO fixture; not a target-device measurement.",
+  "source_image_sha256": "245d3041aa545ef4bcbb18c791c7ef0d6b845556971ba615c47d6e0635c3473f"
+}

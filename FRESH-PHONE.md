@@ -2,11 +2,11 @@
 
 Port author: **Timurara**. Target: **KINGKONG 9 / KINGKONG_9**, MediaTek **MT6789**, firmware **CUBOT_KINGKONG_9_D071C_V33_20260618**.
 
-The new [preparation script](tools/fresh_phone.py) automates inventory and recovery captures. It is **not an end-to-end iOS installer**. The public release does not include a flashable image, Apple system/SDK inputs, vendor firmware, or a validated fresh-device storage installer. A successful backup does not mean the phone is ready to boot this port. The storage/build stages below still require engineering work on that device.
+The new [preparation script](tools/fresh_phone.py) automates inventory and recovery captures. It is **not an end-to-end iOS installer**. The public release does not include a flashable image, Apple system/SDK inputs, vendor firmware, or a validated fresh-device storage installer. A successful backup does not mean the phone is ready to boot this port. The storage/build stages below now have a developer preview, with fresh-device hardware qualification still outstanding.
 
 The script has host fixture tests; it has **not been run on a second, factory-fresh phone**. Historical hardware results describe the development phone only. Do not use another KingKong model or a different firmware with the reference boot image.
 
-A new [installer development preview](INSTALLER.md) automates subsequent staged storage, Android fallback checks and boot/recovery operations when supplied with a matching validated boot build. It does not yet supply an automatic fresh-target image builder or a fresh-device qualification.
+A new [installer development preview](INSTALLER.md) automates subsequent staged storage, Android fallback checks and boot/recovery operations when supplied with a matching validated boot build. The [automated image builder](BUILDER.md) supplies target-specific packaging and fresh emulator tests from qualified private inputs. Neither tool claims fresh-device hardware qualification.
 
 ## 1. Prepare the PC and keep a recovery route
 
@@ -91,6 +91,7 @@ It captures:
 | Shared super geometry and all metadata slots/copies | Matching geometry copies and checksum, tested geometry, calculated metadata-region length, identical metadata at end of capture |
 | Primary and backup GPT on the disk containing super, plus protective MBR | Disk discovered from the actual super mapping; GPT header/table CRCs, bounded locations and agreement between tables |
 | Live DT and memory resource listing | FDT magic/length checked; resources saved for later layout review |
+| Android Wi-Fi interface address | Saved privately for generated device-tree identity; does not enable Wi-Fi or change its port status |
 | Phone properties and snapshot state | Checked before/after; files recorded in the manifest |
 
 This is **not a full-phone backup**: it excludes full super contents, userdata, radio/NVRAM/calibration partitions and other firmware. The script captures raw LP metadata but does not validate its logical partition mappings; that needs the next stage. It neither proves B can boot nor repairs B. Keep the full matching stock package and personal-data backup as well.
@@ -113,20 +114,15 @@ if ($LASTEXITCODE -ne 0) { throw 'Slot selection failed; do not reboot yet.' }
 
 The expected values are `_b` and `1`; observe that Android actually works. Return to Fastboot using the buttons, select A with the same success check, and confirm `_a` / `1` in Android. If either fails, repair stock Android before continuing. The development phone needed **logical-partition metadata repair**; copying a boot image did not fix it. Its raw GPT, super metadata and offsets must not be reused on a fresh phone.
 
-## 6. Device-specific storage and build work — not automated yet
+## 6. Plan, build and install with the preview
 
-The public tree's historical `kingkong9-assessment` builders/installers depend on private captures, generated proofs and local build inputs. Some exported paths/identifiers are placeholders. Do not run them unchanged as a fresh installer. The new `tools/fresh_phone.py` is self-contained and does not have those dependencies.
+Continue with [INSTALLER.md](INSTALLER.md) for the private storage plan, then [BUILDER.md](BUILDER.md) for the `build-image` command. It recompiles the loader, uses your saved Android return kernel/ramdisk, computes this phone's GPT/storage bindings, generates its device tree, and runs fresh tests before attachment. Kernel, helper and system inputs must match the qualified hashes; they are not supplied in this repository.
 
-An engineer must complete these stages using the new captures and separately obtained system/SDK inputs:
+The staged installer checks physical Fastboot recovery, prepares a B fallback map only for the supported factory pattern, and requires actual Android B/A boot tests. It installs the bundle into verified unused space without moving Android extents, verifies readback, boot-tests both slots again, then runs a timed A trial and restores normal A. Preserve its plan and journal for interrupted-install recovery. Do not manually repair an incomplete B map by copying another phone's metadata.
 
-1. Parse **every LP metadata slot/copy** with liblp, check each Android mapping against GPT/super sizes, and prove both booted slots' mappings. Compare RAM reservations, DT, display/input resources and UFS details to the board assumptions.
-2. Build XNU, the userland helper and APFS/system bundle. See [DEVELOPMENT.md](DEVELOPMENT.md) and the archived [gpu-v9 evidence](evidence/gpu-v9/). Record hashes of your own inputs/output. The public snapshot has not demonstrated a byte-for-byte rebuild of the reference image.
-3. Generate a new `darwin` allocation from **actual unused super space** and a new metadata transaction plan. This stage changes shared storage, unlike subsequent boot_a-only trials. Preserve all Android extents, verify primary/backup metadata with liblp, and validate interrupted-write recovery. No space means stop; do not shrink Android or carve GPT by copying the upstream example.
-4. Install only the exact reviewed bundle/metadata plan, verify readback hashes, save its journal and rollback material, and boot-test Android A and B again. Regenerate the capture afterward into a new directory. A and B may share system extents; B is not an independent full-system backup. Android's [dynamic partition documentation](https://source.android.com/docs/core/ota/dynamic_partitions/implement) explains the shared super metadata.
-5. Build the device-specific boot A image referencing that verified layout; run its header, loader/memory-layout, UFS, system-boundary and complete-image emulator checks. Test results must identify the exact new image hash.
-6. Adapt the guarded trial runner to the new phone's own serial, known Android A/B hashes, layout, bundle/install journal and new test results. **Do not disable its checks** or edit public evidence to make it pass. Run a short supervised timed trial and verify normal A restoration, unchanged B and shared metadata afterward.
+The historical `kingkong9-assessment` build/flash scripts still contain development-specific defaults and placeholder paths. Use the new `tools/fresh_phone.py`, `tools/install_port.py` and `tools/build_device.py` workflows instead. The shared ARM64 test scripts now accept private builder contexts when launched by `build-image`.
 
-Only after these gates pass does [START.md](START.md) describe the prepared-phone trial/recovery workflow. The included reference hashes identify the development phone's tested artifacts; they do not authorize flashing an arbitrary same-model device.
+The automated flow has host tests; it has not been installed on a second stock phone. A qualified component package, fresh-device installation and physical recovery tests remain release requirements. Keep a supervised recovery path ready and do not bypass a failed check.
 
 ## Recovery principles
 

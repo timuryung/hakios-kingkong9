@@ -81,7 +81,7 @@ The reference normal rooted A image hash is `457d49733df628a5282e2b5c33d67f22997
 
 ## Preparing a fresh KingKong 9
 
-Use the dedicated [fresh-phone guide](FRESH-PHONE.md) and [preparation script](tools/fresh_phone.py) for model/firmware inventory, rooted recovery captures and offline integrity checks. They do not provision iOS storage or flash a boot image. The remaining engineering stages are summarized below.
+Use the dedicated [fresh-phone guide](FRESH-PHONE.md) and [preparation script](tools/fresh_phone.py) for model/firmware inventory, rooted recovery captures and offline integrity checks. They do not provision iOS storage or flash a boot image. The [installer preview](INSTALLER.md) and [automated image builder](BUILDER.md) now implement the storage/image stages with qualified private inputs. Fresh-device hardware validation remains outstanding. The required stages are summarized below.
 
 This release does not yet provide a validated fresh-device installer. Preparation is engineering work, with these required stages:
 

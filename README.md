@@ -4,9 +4,9 @@ Experimental MediaTek MT6789 / Helio G99 port by **Timurara**. Tested on CUBOT V
 
 This is a **source and development-evidence release**, not a universal flashable installer. The tested route starts from slot A, loads APFS images through UFS, and returns to Android after a bounded run. Slot B was separately boot-tested as an Android fallback. Both slots share Android system storage; B is not an independent backup of the whole phone.
 
-**Fresh phone: [Preparation guide and script](FRESH-PHONE.md).** Already provisioned: [Startup and Android recovery](START.md). The fresh-phone script automates inventory and recovery captures; full installation still requires device-specific storage/build work.
+**Fresh phone: [Preparation guide and script](FRESH-PHONE.md).** Already provisioned: [Startup and Android recovery](START.md). The fresh-phone script automates inventory and recovery captures; continue with the [image builder](BUILDER.md) and staged installer preview after preparation.
 
-**Installer development preview:** [Staged installation and recovery](INSTALLER.md) implements fallback-map preparation, bounded system storage installation, A/B boot tests and timed boot-A trials. It still requires a validated target-specific build and separately supplied system inputs; no fresh-phone installation has been qualified.
+**Installer development preview:** [Staged installation and recovery](INSTALLER.md) implements fallback-map preparation, bounded system storage installation, A/B boot tests and timed boot-A trials. The [automated image builder](BUILDER.md) creates and tests a target-specific image from private captures and separately supplied qualified kernel/helper/system inputs. No fresh-phone installation has been qualified.
 
 ## Tested status
 

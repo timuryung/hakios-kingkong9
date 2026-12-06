@@ -2,7 +2,7 @@
 
 **Development preview — not a qualified fresh-phone release.** The installer implements staged fallback preparation, system storage installation, Android A/B boot tests, timed boot A trials, and recovery. It has host tests and can reproduce the development phone's recorded storage changes. It has **not been installed on a second, fresh phone**.
 
-There is still an essential prerequisite: a **validated boot build for the target phone's captured GPT/storage layout and its own rooted Android A image**, plus the separately supplied reference APFS inputs. This preview does not generate that build, supply Apple system files, unlock/root a phone, or make the existing development-phone boot image portable. Without those inputs it stops before installing storage. It is not yet a download-and-click solution for other owners.
+There is still an essential prerequisite: a **validated boot build for the target phone's captured GPT/storage layout and its own rooted Android A image**, plus the separately supplied reference APFS inputs. The [device-specific image builder](BUILDER.md) now generates and tests that build from a private plan, the target backup and separately supplied qualified kernel/helper inputs. It does not supply Apple system files, unlock/root a phone, or make the existing development-phone boot image portable. Without those inputs it stops before installing storage. It is not yet a download-and-click solution for other owners.
 
 Author: **Timurara**. Target profile: CUBOT KINGKONG 9, MT6789, firmware `CUBOT_KINGKONG_9_D071C_V33_20260618`. Unknown firmware, missing space, different geometry and ambiguous slot maps are rejected. Do not bypass a failed check.
 
@@ -20,7 +20,7 @@ After adding the `darwin` allocation, both slots must boot again before iOS is f
 2. Use Python **3.10+**, official ADB/Fastboot, and this complete repository. The installer additionally includes AOSP `avbtool.py` with its original license. Do not run Python with `-O`.
 3. Capture with the updated `fresh_phone.py backup`. Older captures without `super-prefix.bin` and `gpt-prefix.bin` need to be recaptured. Store the backup and installer work directory outside the repository, and copy the backup to another drive.
 4. Supply your own matching `root.apfs` and `system.apfs`. This preview accepts only the two exact reference hashes defined in `tools/install_port.py`; their sizes are 4 MiB and 2,476,732,416 bytes. Files are not distributed here. A different iOS image requires new build/driver qualification.
-5. Obtain a device-specific boot build and its fresh tests as described below. The current source export does not yet offer an automated fresh-target builder. **Do not proceed on the assumption that downloading the original boot image satisfies this prerequisite.**
+5. Generate and test a device-specific image using [BUILDER.md](BUILDER.md), including its Windows/WSL, Python, Unicorn and Pillow prerequisites. **Downloading the original phone's boot image does not satisfy this prerequisite.**
 6. Have several GiB free on the PC and more than the 2.48 GB bundle plus 256 MiB free in the phone's staging filesystem. Keep the cable connected throughout the operation. On this profile ADB and Fastboot serials must match; an unexplained difference is rejected.
 
 ## Prepare a private installation plan
@@ -38,7 +38,9 @@ Planning verifies the backup, reference inputs and stock B files, calculates the
 
 The plan includes the device identity, captured metadata and private paths. Keep the entire work directory private. Do not upload it or copy it to another phone. Hashes detect accidental mismatches; they are not signatures or an authenticity guarantee for downloaded files.
 
-## Attach a target-specific boot build
+## Build and attach a target-specific image
+
+Follow [BUILDER.md](BUILDER.md) and run `tools/install_port.py build-image` to compile, package, test and attach the target image in one host-only command. If a build was generated separately with `tools/build_device.py`, use `attach-build` below.
 
 The build directory must contain these exact files:
 
@@ -127,6 +129,6 @@ python -E -m unittest discover -s tests -p 'test_*.py' -v
 
 The tests cover metadata parsing, preserving all Android mappings, insufficient space, precondition gates, write order, loss of connection before/during/after each metadata copy, exact rollback and refusal of foreign changes. Saved development-phone metadata also reproduces its historical fallback repair and system allocation byte for byte. These tests do not establish fresh-device reliability.
 
-Before this can be advertised as an easy installer for other owners, the project still needs a reproducible target-specific image builder/package, a complete install on a separate stock KingKong 9, and physical recovery/rollback tests there. Only the already-prepared development phone is available at present. **Do not reset that working phone merely to claim a fresh installation test.**
+Before this can be advertised as an easy installer for other owners, the project still needs independently reproducible/distributable component inputs, a complete install of the generated image on a separate stock KingKong 9, and physical recovery/rollback tests there. The automated image builder covers packaging and fresh emulator tests; it does not yet establish those hardware results. Only the already-prepared development phone is available at present. **Do not reset that working phone merely to claim a fresh installation test.**
 
 Format references: [AOSP LP metadata structures](https://android.googlesource.com/platform/system/core/+/refs/heads/main/fs_mgr/liblp/include/liblp/metadata_format.h) and [Android dynamic partitions](https://source.android.com/docs/core/ota/dynamic_partitions/implement).

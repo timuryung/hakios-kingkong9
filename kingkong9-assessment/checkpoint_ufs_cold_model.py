@@ -1,6 +1,7 @@
 """Strict host fixture: whitelist controller/UIC operations and two UPIUs."""
 import struct
 from pathlib import Path
+from builder_context import context_path
 P=Path(__file__).resolve().parent
 class ColdUfsModel:
     def __init__(self,uc,cfg,measured,scenario='success',bulk_image=None,system_image=None,preload_system=False,map_reset=True):
@@ -12,7 +13,7 @@ class ColdUfsModel:
         if scenario=='busy':self.regs[0x58]=2
         if scenario=='task-busy':self.regs[0x78]=2
         self.before=dict(self.regs)
-        self.header=(P/'storage-loader/android-sdc-gpt-prefix.bin').read_bytes()[4096:8192]
+        self.header=context_path('gpt_prefix',P/'storage-loader/android-sdc-gpt-prefix.bin').read_bytes()[4096:8192]
         self.area=cfg['PROBE_UFS_AREA']
         self.bulk_commands=0;self.bulk_image=bulk_image;self.bulk_guard=bytes([0xe3])*4096
         self.hs_commands=[];self.hs_done=False

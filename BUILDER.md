@@ -1,0 +1,65 @@
+# Device-specific image builder (preview)
+
+The builder creates a private boot A image from **that phone's backup and installation plan**, recompiles the ARM64 loader, runs fresh image tests, and attaches it to the staged installer. It issues **no ADB or Fastboot commands**. It does not unlock/root a phone, compile XNU or Apple userland from scratch, or supply their binaries.
+
+This is a developer preview for the exact KingKong 9 V33 profile. Host/emulator success is not fresh-phone qualification. A second stock phone and physical installation/recovery tests are still needed; only the prepared development phone is available. The generated image is not portable to another device.
+
+## Prepare the host and inputs
+
+Use Windows, WSL **Ubuntu** with `clang`, `ld.lld` and `nm`, Python **3.10+**, Unicorn **2.1.4**, Pillow, and the Windows Consolas font. The loader compiler runs through WSL using argument vectors; paths with spaces are supported. At present the CLI deliberately rejects other host operating systems. Allow several GiB of disk space and enough RAM for the 2.48 GB system mapping plus the emulator. Builds/tests can take several minutes.
+
+Create a Python environment **outside this repository**, for example:
+
+```powershell
+python -m venv 'D:\KingKong9-private\builder-env'
+$python = 'D:\KingKong9-private\builder-env\Scripts\python.exe'
+& $python -m pip install 'unicorn==2.1.4' Pillow
+if ($LASTEXITCODE -ne 0) { throw 'Builder dependencies failed.' }
+wsl -d Ubuntu -- clang --version
+wsl -d Ubuntu -- ld.lld --version
+wsl -d Ubuntu -- nm --version
+```
+
+Capture the target with the current [fresh-phone tool](FRESH-PHONE.md). The builder needs its root-readable `iomem.txt`, live `hardware.dtb`, GPT, saved normal Android A, and `wifi-address.txt`. The address is private identity metadata only; it does not enable Wi-Fi. Older backups missing these files must be recaptured, not filled with another owner's values.
+
+Follow [INSTALLER.md](INSTALLER.md) to create `$work` with `install_port.py plan`. Separately supply these exact qualified inputs; hashes identify inputs, not a download source or license:
+
+| Input | SHA-256 |
+| --- | --- |
+| XNU Mach-O kernel | `0c911b67b819ab18d5127063e60f9bc602b9532ef2e0a383d3bc09d4f78e670f` |
+| `root-controls.apfs` helper (5,906,432 bytes) | `08fb3ef15f2fd8e5afc96620e89e2e925e32b50d0e5fd670de0a15a6e59d9ad0` |
+| `system.apfs` (2,476,732,416 bytes) | `023449a0d56c72a9641ee72639e47950475f4e5071bed3fc4bdae9f3cbcf38c4` |
+
+The plan also requires the separate 4 MiB reference `root.apfs`. That is **not** the larger controls helper carried inside boot A. See [development notes](DEVELOPMENT.md) for component sources. If your independently built kernel/helper differs, stop: qualifying a new input is separate work. This preview does not prove reproducible component builds or remove the need to obtain these inputs legitimately.
+
+## Build, test and attach in one command
+
+From the repository root, after a successful storage plan:
+
+```powershell
+$work = 'D:\KingKong9-private\install-01'
+& $python -E .\tools\install_port.py build-image --work $work --kernel 'D:\OwnInputs\xnu-arm64.experimental.macho' --helper 'D:\OwnInputs\root-controls.apfs' --system-apfs 'D:\OwnInputs\system.apfs' --out 'D:\KingKong9-private\build-01' --seconds 300
+if ($LASTEXITCODE -ne 0) { throw 'Build/test failed; preserve output and stop.' }
+```
+
+Use `--seconds 900` for a 15-minute return setting. The default is five minutes. There is no unlimited option. Outputs must be new private directories outside the repository; an existing candidate is not replaced. To build without attachment, use `tools/build_device.py` with the same arguments. Its optional `--attach` requests attachment after all tests pass.
+
+The command:
+
+1. Revalidates the backup/plan and all pinned component hashes. It computes the GPT checksum and system/helper LBAs from this target's captured layout.
+2. Checks the hardware-tree fingerprint, physical RAM, reservations, initrd, pstore and framebuffer bounds. A changed board or unknown layout stops the build. It generates a new Apple device tree using this target's identity and a fresh random seed.
+3. Compiles the loader from a private snapshot of repository sources. It embeds the target's saved Android kernel and ramdisk, qualified XNU, new boot arguments, and controls helper. It creates and independently verifies the full 64 MiB unsigned AVB image.
+4. Executes the real compiled ARM64 UFS driver fault suite (58 cases), full-size storage boundary suite (5 cases), and packaged-loader/XNU emulator suite (9 isolated case processes, so multi-GiB emulator mappings are released between cases). Tests use the generated image, target GPT and allocation. Register fixtures are historical development-phone measurements, not measurements of the target.
+5. Rechecks the image against the installation plan and attaches it only after all suites pass. `builder-result.json` explicitly records no device commands and no fresh-device boot qualification.
+
+Keep the build, backup, work directory and test logs private: they include identity, paths and recovery images. `build-verification.json` records source/profile hashes; a fresh random seed means separate builds need not have identical image hashes. Old emulator reports are never copied or relabeled as results for a newly generated image.
+
+## Install and recover
+
+Return to [the staged installation instructions](INSTALLER.md#run-the-staged-installation). Enter physical Fastboot, then run `install_port.py install` with the exact plan hash. Building alone does not flash anything.
+
+The installer preserves all existing Android extents, requires actual B/A boot tests before and after storage installation, never flashes boot B, and saves normal A for recovery. A/B share Android system storage; B is not an independent full-device backup. Unknown state or an interrupted write requires the journaled recovery instructions, not a new plan or a bypassed check.
+
+## Maintainer checks
+
+Run `python -E -m unittest discover -s tests -p 'test_*.py' -v`. These synthetic tests check target binding, READ(10) bounds, memory collisions, invalid identity, hardware differences and shell-safe compiler arguments, alongside installer interruption/rollback tests. The three fresh ARM64 suites run automatically during `build-image`; they require the private inputs above. Neither type of host test certifies fresh-device hardware operation.

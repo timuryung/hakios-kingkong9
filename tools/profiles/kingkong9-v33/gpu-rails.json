@@ -1,0 +1,52 @@
+{
+  "registers": [
+    {
+      "register": 10,
+      "status": 0,
+      "value": 26128
+    },
+    {
+      "register": 5384,
+      "status": 0,
+      "value": 1
+    },
+    {
+      "register": 5406,
+      "status": 0,
+      "value": 9272
+    },
+    {
+      "register": 5408,
+      "status": 0,
+      "value": 67
+    },
+    {
+      "register": 5414,
+      "status": 0,
+      "value": 56
+    },
+    {
+      "register": 7112,
+      "status": 0,
+      "value": 1
+    },
+    {
+      "register": 7138,
+      "status": 0,
+      "value": 14372
+    },
+    {
+      "register": 7140,
+      "status": 0,
+      "value": 3
+    },
+    {
+      "register": 7156,
+      "status": 0,
+      "value": 56
+    }
+  ],
+  "clock_selection": 16908288,
+  "scope": "Historical development-phone MMIO fixture; not a target-device measurement.",
+  "source_image_sha256": "27571ce162dd8c94952768e35198d7ca8de30b1067cf16cb77cfe25a2560176f"
+}
