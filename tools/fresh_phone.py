@@ -166,6 +166,7 @@ def capture_gpt(device, folder, records):
         tables.append((parsed["disk_guid"], parsed["first"], parsed["last"], entries))
     require(tables[0] == tables[1], "Primary and backup GPT disagree")
     save_file(folder, "protective-mbr.bin", device.read(disk, 0, unit), records, source=disk, offset=0)
+    save_file(folder, "gpt-prefix.bin", device.read(disk, 0, 32768), records, source=disk, offset=0)
 
 
 def capture_backup(device, folder, info):
@@ -201,6 +202,9 @@ def capture_backup(device, folder, info):
     metadata = device.read("/dev/block/by-name/super", 0, length)
     require(metadata[:12288] == prefix, "Super geometry changed during capture")
     save_file(folder, "super-metadata.bin", metadata, records, source="/dev/block/by-name/super", offset=0)
+    prefix = device.read("/dev/block/by-name/super", 0, 1048576)
+    require(prefix[:length] == metadata, "Metadata changed before full-prefix capture")
+    save_file(folder, "super-prefix.bin", prefix, records, source="/dev/block/by-name/super", offset=0)
     capture_gpt(device, folder, records)
     fdt = device.shell("cat /sys/firmware/fdt", root=True)
     require(len(fdt) >= 40 and fdt[:4] == b"\xd0\x0d\xfe\xed" and
@@ -211,6 +215,7 @@ def capture_backup(device, folder, info):
     after_snapshot = backup_guard(device, after)
     require(after["properties"] == info["properties"], "Phone identity/slot changed during capture")
     require(device.read("/dev/block/by-name/super", 0, length) == metadata, "Super metadata changed during capture")
+    require(device.read("/dev/block/by-name/super", 0, 1048576) == prefix, "Super prefix changed during capture")
     save_file(folder, "snapshot-after.txt", after_snapshot, records)
     save_file(folder, "inventory.json", json_bytes(info), records)
     result = {"schema": 1, "complete": True, "files": records, "device_partition_writes": False,

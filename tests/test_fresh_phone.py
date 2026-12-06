@@ -48,7 +48,7 @@ class FakeDevice:
         self.commands = []
         self.bad_hash = False
         self.reads = []
-        self.meta = geometry() + bytes(fp.super_geometry(geometry()) - 12288)
+        self.meta = geometry() + bytes(1048576 - 12288)
 
     def run(self, *args, **kwargs):
         if args == ("get-state",):

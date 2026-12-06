@@ -4,6 +4,8 @@ The public tree preserves the original workspace layout so relative source impor
 
 The new [fresh-phone preparation tool](tools/fresh_phone.py) is self-contained: Python 3.10+, official ADB and a device serial. It automates inventory, rooted recovery captures and offline integrity verification, with 13 synthetic host tests. Follow [FRESH-PHONE.md](FRESH-PHONE.md); it does not implement the remaining storage/build/flash stages.
 
+The [installer preview](INSTALLER.md) adds a reusable staged storage/boot executor and strict LP planner, with failure-injection tests. It requires a separate validated device-specific boot build. The existing development builders have not yet been refactored into a reproducible fresh-target builder; that and a second-device installation/physical recovery test remain release gates.
+
 ## Components
 
 | Area | Source |

@@ -7,7 +7,9 @@
   "export_changes": [
     "Personal identifiers/host paths replaced",
     "Public runner uses HAKIOS_SERIAL environment variable",
-    "Added self-contained fresh-phone inventory/backup/verification tool, host fixture tests and FRESH-PHONE.md; no automated fresh-device installation"
+    "Added self-contained fresh-phone inventory/backup/verification tool, host fixture tests and FRESH-PHONE.md; no qualified fresh-device installation",
+    "Installer preview: strict V33 LP planner, journaled bounded storage executor, boot-image binding and timed boot-A workflow; requires a separately validated target-specific build",
+    "Bundled AOSP avbtool.py from the development toolchain with original copyright and license retained"
   ],
   "excludes": [
     "Apple system/SDK files",

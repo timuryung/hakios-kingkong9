@@ -6,6 +6,8 @@ The new [preparation script](tools/fresh_phone.py) automates inventory and recov
 
 The script has host fixture tests; it has **not been run on a second, factory-fresh phone**. Historical hardware results describe the development phone only. Do not use another KingKong model or a different firmware with the reference boot image.
 
+A new [installer development preview](INSTALLER.md) automates subsequent staged storage, Android fallback checks and boot/recovery operations when supplied with a matching validated boot build. It does not yet supply an automatic fresh-target image builder or a fresh-device qualification.
+
 ## 1. Prepare the PC and keep a recovery route
 
 - Use Python 3.10 or newer and official [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools). The script uses only Python's standard library. WSL/Linux build tools are needed later to build XNU, not for inventory or backup.

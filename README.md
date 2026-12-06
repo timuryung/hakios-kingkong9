@@ -6,6 +6,8 @@ This is a **source and development-evidence release**, not a universal flashable
 
 **Fresh phone: [Preparation guide and script](FRESH-PHONE.md).** Already provisioned: [Startup and Android recovery](START.md). The fresh-phone script automates inventory and recovery captures; full installation still requires device-specific storage/build work.
 
+**Installer development preview:** [Staged installation and recovery](INSTALLER.md) implements fallback-map preparation, bounded system storage installation, A/B boot tests and timed boot-A trials. It still requires a validated target-specific build and separately supplied system inputs; no fresh-phone installation has been qualified.
+
 ## Tested status
 
 | Feature | KingKong 9 status |
