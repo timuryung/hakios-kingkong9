@@ -25,6 +25,9 @@ from kk9_lp import ALIGN, MAXIMUM, PREFIX, SUPER_BYTES, allocation, compatible, 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'xnu-kernel-mtk-helio/loader'))
 from bootimg_v4 import parse as boot_parse
+sys.path.insert(0, str(ROOT / 'xnu-kernel-mtk-helio/tools'))
+from devicetree import parse as fdt_parse
+from dt_identity import runtime_hash
 
 INPUTS = {
     'root.apfs': (4194304, '1d44850f1b99d99bbbd8ab901a3317f1af8ddff619bf6804c75803b3ba44641c'),
@@ -239,7 +242,9 @@ class Installer:
             need(actual == expected, 'Android partition changed: ' + label)
         gpt = read_json(self.backup / 'backup-manifest.json')['files']['gpt-prefix.bin']
         need(self.device.read(gpt['source'], 0, 32768) == (self.backup / 'gpt-prefix.bin').read_bytes(), 'GPT changed')
-        need(self.device.shell('cat /sys/firmware/fdt', root=True) == (self.backup / 'hardware.dtb').read_bytes(), 'Live DT changed; recapture and replan')
+        need(runtime_hash(self.device.shell('cat /sys/firmware/fdt', root=True), fdt_parse) ==
+             runtime_hash((self.backup / 'hardware.dtb').read_bytes(), fdt_parse),
+             'Live DT configuration changed; recapture and replan')
         if target is not None:
             need(self.read_prefix() == self.prefixes[target], 'Live shared metadata is not the planned ' + target + ' state')
 

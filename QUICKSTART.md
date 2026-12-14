@@ -1,6 +1,6 @@
 # Automatic component setup and installation preview
 
-Author: **Timurara**. Supported target: **CUBOT KINGKONG 9, MT6789, firmware `CUBOT_KINGKONG_9_D071C_V33_20260618`**. This is a developer preview; installation on a second, fresh phone has not been qualified.
+Author: **Timurara**. Supported target: **CUBOT KINGKONG 9, MT6789, firmware `CUBOT_KINGKONG_9_D071C_V33_20260618`**. The corrected installer was [tested on the stock-restored development phone on 14 December 2026](evidence/installer-20261214/README.md). This remains a developer preview; installation on a second, fresh phone has not been qualified.
 
 The launcher downloads a pinned port component kit, obtains the selected iOS 16.5 build 20F66 files directly from Apple's CDN, reconstructs the APFS components locally, captures this phone, builds and tests its own boot A image, and runs the existing staged installer. It checks SHA-256 and size before using every downloaded or reconstructed component. There is no shared, prebuilt boot image to flash across phones.
 
@@ -10,7 +10,7 @@ The launcher downloads a pinned port component kit, obtains the selected iOS 16.
 2. Prove **physical Fastboot** access using the phone buttons and menu. Charge above 50%, authorize USB debugging, and keep the cable attached throughout installation and Android return. Do not run an OTA or another flashing tool during this process.
 3. Install Windows Python **3.10+**, official [Android Platform-Tools](https://developer.android.com/tools/releases/platform-tools), and **WSL Ubuntu**. In Ubuntu install `python3`, `build-essential`, `clang`, `lld`, `binutils`, and **7-Zip 23 or newer** (`7z` or `7zz`, with APFS support). An older `p7zip` is insufficient. The build also uses the Windows Consolas font. The launcher creates its own Python environment and installs Pillow and Unicorn 2.1.4 through pip.
 4. Allow **at least 8 GiB free on Windows and 24 GiB in WSL**. Downloads transfer about **5.83 GB**, then occupy about **7.47 GB** before extraction. If WSL's virtual disk is on the same Windows drive, budget for both together. Allow several GB of available RAM and Windows commit capacity for a 2.48 GB copy-on-write mapping; close memory-heavy tasks before the emulator phase. Builds may take an hour or more on a busy machine; this is not an instant installer.
-5. Download and extract the complete source for the [component preview release](https://github.com/timuryung/hakios-kingkong9/releases/tag/v0.2.0-components-preview). Open PowerShell in its repository directory. Do not run an older main-branch launcher with newer component files.
+5. Download and extract the complete source for the [tested installer preview](https://github.com/timuryung/hakios-kingkong9/releases/tag/v0.2.1-tested-installer-preview). Open PowerShell in its repository directory. This version fixes binary capture and reboot identity checks; the older v0.2.0 source lacks those fixes. The pinned v0.2.0 component kit is intentionally unchanged and is obtained automatically.
 
 Apple system files are downloaded on the owner's machine and remain subject to Apple's terms. This project distributes its open-source kernel/helper components, not Apple's system image or SDK. No Apple SDK is required for this prebuilt-component workflow.
 
@@ -55,6 +55,6 @@ Keep the entire private workspace and another copy of its backup. It contains pe
 
 [`components.json`](tools/profiles/kingkong9-v33/components.json) pins the release kit, Apple archive members and all reconstructed images. [`component_release.py`](tools/component_release.py) packages the open-source helpers and kernel; Apple launch-job files are regenerated from the owner's download. [`component_linux.py`](tools/component_linux.py) reconstructs the helper/system containers and rejects any differing output hash.
 
-The public kernel has fixed-length version, builder-name and diagnostic source-path strings replaced to remove the development username and add author/source attribution. All other bytes, including code, are unchanged. Its distinct SHA-256 is recorded in the profile; native evidence for the original kernel is not relabeled as a hardware test of this variant. Host/emulator validation and reconstruction checks are documented in `evidence/installer-preview/`.
+The public kernel has fixed-length version, builder-name and diagnostic source-path strings replaced to remove the development username and add author/source attribution. All other bytes, including code, are unchanged. Its distinct SHA-256 is recorded in the profile. The [14 December native test](evidence/installer-20261214/README.md) used this public variant; older evidence in `evidence/installer-preview/` remains a historical record of host/emulator validation and reconstruction checks.
 
 Wi-Fi remains unavailable, and the other limits in the [feature table](README.md#tested-status) still apply. No second fresh-phone installation or physical recovery qualification is claimed.

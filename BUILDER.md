@@ -2,7 +2,7 @@
 
 The builder creates a private boot A image from **that phone's backup and installation plan**, recompiles the ARM64 loader, runs fresh image tests, and attaches it to the staged installer. It issues **no ADB or Fastboot commands**. It does not unlock/root a phone, compile XNU or Apple userland from scratch, or supply their binaries.
 
-This is a developer preview for the exact KingKong 9 V33 profile. Host/emulator success is not fresh-phone qualification. A second stock phone and physical installation/recovery tests are still needed; only the prepared development phone is available. The generated image is not portable to another device.
+This is a developer preview for the exact KingKong 9 V33 profile. The generated 900-second image passed a [native trial on the stock-restored development phone on 14 December 2026](evidence/installer-20261214/README.md). A second stock phone is still needed for independent installation/recovery qualification. The generated image is not portable to another device.
 
 Use [QUICKSTART.md](QUICKSTART.md) to download and reconstruct the exact components automatically, then build/install through one launcher. The manual commands below remain available for developers.
 
@@ -57,6 +57,8 @@ The command:
 5. Rechecks the image against the installation plan and attaches it only after all suites pass. `builder-result.json` explicitly records no device commands and no fresh-device boot qualification.
 
 Keep the build, backup, work directory and test logs private: they include identity, paths and recovery images. `build-verification.json` records source/profile hashes; a fresh random seed means separate builds need not have identical image hashes. Old emulator reports are never copied or relabeled as results for a newly generated image.
+
+The `kk9-static-v2` hardware fingerprint normalizes only observed V33 boot telemetry: bootprof timing cells, two fuel-gauge readings and last-shutdown time, the fixed-size DRAM MR diagnostic array, and the touchscreen ADC sample in boot arguments. Register maps, DRAM type/ranks/sizes/frequencies and diagnostic field shapes remain checked. The live installer also binds all other DT properties, memory ranges, boot settings and the separate FDT reservation table across reboots. For the 64-byte video handoff record it tolerates measured refresh values from 115 to 125 Hz around the supported 120 Hz mode, while retaining the framebuffer address, VRAM size, panel name and all other fields. The original development capture and two normal boots of the restored V33/P3 phone were compared; this does not qualify another model or firmware.
 
 ## Install and recover
 

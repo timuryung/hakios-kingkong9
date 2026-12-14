@@ -1,0 +1,80 @@
+{
+  "date": "2026-12-14",
+  "author": "Timurara",
+  "model": "CUBOT KINGKONG 9",
+  "firmware": "CUBOT_KINGKONG_9_D071C_V33_20260618",
+  "test_scope": "One stock-restored development handset; supervised staged continuation after installer fixes. No second handset or clean uninterrupted final-launcher trial.",
+  "public_kernel_sha256": "913adc048c10b6ad64796fcb6cd60e1c8a957ad662ac6f810fbcca1a8767bde3",
+  "image_sha256": "9d250c5e4d2f06ddc3e102c26f331a1b74817d65667ec84b19c290e0d58da81a",
+  "runtime_seconds": 900,
+  "host_tests": {
+    "passed": true,
+    "cases": 97,
+    "command": "python -E -m unittest discover -s tests -p 'test_*.py' -v",
+    "log_verified": true
+  },
+  "image_tests": {
+    "ufs-tests.json": {
+      "passed": true,
+      "cases": 58,
+      "image_sha256": "9d250c5e4d2f06ddc3e102c26f331a1b74817d65667ec84b19c290e0d58da81a"
+    },
+    "full-system-boundary-tests.json": {
+      "passed": true,
+      "cases": 5,
+      "image_sha256": "9d250c5e4d2f06ddc3e102c26f331a1b74817d65667ec84b19c290e0d58da81a"
+    },
+    "emulator-tests.json": {
+      "passed": true,
+      "cases": 9,
+      "image_sha256": "9d250c5e4d2f06ddc3e102c26f331a1b74817d65667ec84b19c290e0d58da81a"
+    }
+  },
+  "physical_fastboot_confirmed": true,
+  "android_slots_booted_before_storage": [
+    "b",
+    "a"
+  ],
+  "android_slots_booted_after_storage": [
+    "b",
+    "a"
+  ],
+  "system_bundle_full_readback_verified": true,
+  "boot_b_flashed": false,
+  "user_observation": {
+    "prompt_scope": "Home screen, touch and power/volume controls",
+    "answer": "everything works"
+  },
+  "timed_return_and_normal_a_restoration": {
+    "passed": true,
+    "script_exit_code": 0,
+    "final_journal_phase": "installed-verified",
+    "owner_confirmed_android_return": true,
+    "usb_debugging_toggle_and_reconnection_required": true,
+    "return_log_collected": true,
+    "final_slot": "a",
+    "android_boot_completed": true,
+    "shell_root_verified": true,
+    "p3_modem_unchanged": true,
+    "boot_b_hash_verified": true,
+    "normal_boot_a_hash_verified": true,
+    "installed_storage_metadata_verified": true
+  },
+  "second_fresh_handset_tested": false,
+  "cached_components_used": true,
+  "raw_private_data_published": false,
+  "installer_source_sha256": {
+    "tools/dt_identity.py": "b26e437f06f91e33ff061f0ea479920173317505ab6754611bdaf156c96f0c53",
+    "tools/build_device.py": "003d1f7e1e2d6062313617488433a334e2f7d181c6b2de84d13c641dce568769",
+    "tools/fresh_phone.py": "0a63b8eff620a26bacca7525d02e2bc42b68a0c43a7fd42886ef6ab353b55643",
+    "tools/install_port.py": "d290db6fbbd4a31a51caed1e3f01f4fd8c2ab60a393b0a8e33f52667d6537e04",
+    "tools/setup_port.py": "9135aa261ad16a43c14754ddc4bbf9154907b5dc9e8348e40569f193997d0506",
+    "tools/profiles/kingkong9-v33/profile.json": "7a266d69f03d15c9e7dd41b98cf153825deed791cbcac5575355be6ce67419b0"
+  },
+  "installer_source_hash_format": "SHA-256 of UTF-8 source with LF line endings, matching Git text normalization",
+  "native_log_observations": {
+    "gpu_job_chains_observed": true,
+    "gpu_triangle_readback_observed": true,
+    "controlled_fps_benchmark": false
+  }
+}

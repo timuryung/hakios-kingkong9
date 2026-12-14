@@ -57,7 +57,9 @@ class Device:
         require(bool(re.fullmatch(r"/dev/block/(?:by-name/)?[a-zA-Z0-9_]+", path)), "Invalid block path")
         require(offset >= 0 and length > 0 and offset % unit == length % unit == 0,
                 "Unaligned block read")
-        data = self.shell(f"dd if={path} bs={unit} skip={offset // unit} count={length // unit}",
+        # exec-out can merge remote stderr into stdout. Keep dd's record counts
+        # out of the binary stream; exit status and exact length still gate reads.
+        data = self.shell(f"dd if={path} bs={unit} skip={offset // unit} count={length // unit} 2>/dev/null",
                           root=True, timeout=300)
         require(len(data) == length, f"Short read of {path}: wanted {length}, got {len(data)}")
         return data

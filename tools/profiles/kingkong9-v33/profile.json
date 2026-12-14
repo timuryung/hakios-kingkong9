@@ -173,7 +173,7 @@
   "schema": 1,
   "reference_image_sha256": "af7626440b045e28eda46db1e41cee86617d8587297486fff47dc409c4d74515",
   "native_fresh_device_tested": false,
-  "hardware_tree_sha256": "a2646fccb0a2fd267372011536826500a3cf9995ce497e313e9dc5b1b4d7d3fb",
+  "hardware_tree_sha256": "542e5fdc5058bb26854b5f784348d2f6dc6f370e3b370333d47d9652a7a4cb33",
   "public_kernel_sha256": "913adc048c10b6ad64796fcb6cd60e1c8a957ad662ac6f810fbcca1a8767bde3",
   "public_kernel_metadata_change": {
     "reference_sha256": "0c911b67b819ab18d5127063e60f9bc602b9532ef2e0a383d3bc09d4f78e670f",
@@ -1108,5 +1108,6 @@
     "fields": "two version strings, builder name, diagnostic source-path prefixes",
     "byte_length_unchanged": true,
     "native_tested": false
-  }
+  },
+  "hardware_tree_hash_scheme": "kk9-static-v2"
 }

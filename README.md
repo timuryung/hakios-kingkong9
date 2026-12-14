@@ -6,7 +6,9 @@ This is a **source and development-evidence release**, not a universal flashable
 
 **New owner: [Automatic component setup and installer preview](QUICKSTART.md).** Complete [unlock/root and recovery preparation](FRESH-PHONE.md), then run `Install-KingKong9.ps1`. It downloads pinned inputs, reconstructs components locally, and builds this phone's own image. Already provisioned: [Startup and Android recovery](START.md).
 
-**Installer development preview:** [Staged installation and recovery](INSTALLER.md) implements fallback-map preparation, bounded system storage installation, A/B boot tests and timed boot-A trials. The [automated image builder](BUILDER.md) creates and tests a target-specific image from private captures and hash-verified kernel/helper/system inputs. The [setup launcher](QUICKSTART.md) now obtains those inputs automatically. No fresh-phone installation has been qualified.
+**Installer tested on hardware, 14 December 2026:** The corrected installer rebuilt and installed the port on Timurara's KingKong 9 after restoration to official V33 Android and new unlock/root preparation. Android B and A both booted before and after system-image installation, and the owner confirmed the HakiOS home screen, touch and power/volume controls worked during the 15-minute trial. See the [test record and its limits](evidence/installer-20261214/README.md). This is one handset, not qualification on a second fresh phone.
+
+[Staged installation and recovery](INSTALLER.md) implements fallback-map preparation, bounded system storage installation, A/B boot tests and timed boot-A trials. The [automated image builder](BUILDER.md) creates and tests a target-specific image from private captures and hash-verified inputs. The [setup launcher](QUICKSTART.md) obtains those inputs automatically; unlock/root preparation remains manual.
 
 ## Tested status
 

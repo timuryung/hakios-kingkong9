@@ -124,7 +124,7 @@ The staged installer checks physical Fastboot recovery, prepares a B fallback ma
 
 The historical `kingkong9-assessment` build/flash scripts still contain development-specific defaults and placeholder paths. Use the new `tools/fresh_phone.py`, `tools/install_port.py` and `tools/build_device.py` workflows instead. The shared ARM64 test scripts now accept private builder contexts when launched by `build-image`.
 
-The automated flow has host tests; it has not been installed on a second stock phone. Fresh-device installation and physical recovery tests remain release requirements. Keep a supervised recovery path ready and do not bypass a failed check.
+The corrected flow has host/image tests and a [14 December 2026 native test on the stock-restored development phone](evidence/installer-20261214/README.md). It has not been installed on a second stock phone. Independent fresh-device installation and recovery qualification remain outstanding. Keep a supervised recovery path ready and do not bypass a failed check.
 
 ## Recovery principles
 

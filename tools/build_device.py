@@ -27,6 +27,7 @@ from bootimg_v4 import parse as boot_parse
 from devicetree import parse as fdt_parse
 from checkpoint_device_tree import build as build_tree
 from builder_context import compile_probe
+from dt_identity import hardware_hash
 
 IMAGE_CASES = {'real-xnu-el1-return', 'corrupt-apfs-load-declines-xnu', 'failed-hs-change-declines-xnu',
                'corrupt-system-load-declines-xnu', 'el2-declines-xnu', 'corrupt-return-slot-declines-xnu',
@@ -60,13 +61,6 @@ def fnv(data):
     for byte in data:
         value = ((value ^ byte) * 0x100000001b3) & 0xffffffffffffffff
     return value
-
-
-def hardware_hash(nodes):
-    static = {k: {n: v.hex() for n, v in sorted(props.items())} for k, props in sorted(nodes.items())
-              if k not in ('/chosen', '/memory', '/reserved-memory') and
-              not k.startswith(('/chosen/', '/reserved-memory/'))}
-    return sha(json.dumps(static, sort_keys=True, separators=(',', ':')).encode())
 
 
 def disjoint(a, n, b, m):
@@ -187,6 +181,7 @@ def build(install, kernel_path, helper_path, system_path, output, seconds):
     from checkpoint_font import build as build_font
     print('Validating target backup, component hashes and storage bundle...', flush=True)
     profile = read_json(PROFILE / 'profile.json')
+    need(profile.get('hardware_tree_hash_scheme') == 'kk9-static-v2', 'Unsupported hardware fingerprint scheme')
     backup = install.backup
     cfg = target_config(install.plan, backup, profile)
     kernel, helper = kernel_path.read_bytes(), helper_path.read_bytes()

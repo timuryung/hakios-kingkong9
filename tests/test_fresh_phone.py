@@ -206,6 +206,23 @@ class FreshPhoneTests(unittest.TestCase):
             self.assertNotIn("of=", command[-1])
             self.assertNotIn("shell", run.call_args.kwargs)
 
+    def test_binary_read_excludes_remote_dd_status_and_keeps_failure_checks(self):
+        device = fp.Device("adb", "TEST_ONLY")
+        payload = bytes(range(256)) * 16
+        status = b"1+0 records in\n1+0 records out\n4096 bytes transferred\n"
+
+        def merged_exec_out(args, **kwargs):
+            output = payload if args[-1].endswith("2>/dev/null") else payload + status
+            return subprocess.CompletedProcess(args, 0, output, b"")
+
+        with patch.object(fp.subprocess, "run", side_effect=merged_exec_out):
+            self.assertEqual(device.read("/dev/block/by-name/boot_a", 0, 4096), payload)
+        for code, output in ((1, payload), (0, payload + status), (0, payload[:-1])):
+            with self.subTest(code=code, length=len(output)):
+                with patch.object(fp.subprocess, "run", return_value=subprocess.CompletedProcess([], code, output, b"")):
+                    with self.assertRaises(ValueError):
+                        device.read("/dev/block/by-name/boot_a", 0, 4096)
+
     def test_block_read_rejects_injection_and_misalignment(self):
         device = fp.Device("adb", "TEST_ONLY")
         for path, offset, size in (("/dev/block/sdc;bad", 0, 4096), ("/dev/block/sdc", 1, 4096),
