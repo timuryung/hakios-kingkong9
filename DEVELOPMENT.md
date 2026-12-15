@@ -43,11 +43,20 @@ The loader-layout test needs the cross-compiler tools and may report a skip if u
 
 For a new interactive image in a complete local workspace, run the UFS driver, full-system boundary and complete-image emulator suites before using the checkpoint runner. Their results must identify the exact image hash. Existing results cannot certify a rebuilt image.
 
-## Wi-Fi work paused
+## Wi-Fi development
 
-MT6631 WMT initialization/calibration and two WLAN ROM version replies over DMA were verified on hardware. Full memory restoration and Android recovery passed. The main WLAN download candidate `wifi-download-v2` was **not flashed**; its emulator suite was interrupted when publication work began. The capability-query driver is newly written, offline work; only its packet codec has host tests. It has no native test or boot integration.
+Wi-Fi support is still a bring-up experiment. The checked-in work covers MediaTek firmware startup, capability queries, receive-ring setup, passive scanning, and an experimental XNU handoff. It uses firmware extracted from the device's stock build; firmware and device logs are not included in this repository.
 
-No native scan, association, DHCP, Internet connection or iOS Wi-Fi service is established. Do not enable the old MT6768 CONNSYS path unchanged on this board.
+| Checkpoint | Observed result on the KingKong 9 |
+| --- | --- |
+| `wifi-download-v2` | The radio initialized, answered two ROM commands, accepted firmware, and indicated that it was ready. |
+| `wifi-capability-v1` | The running firmware returned a 452-byte TX15 response with 17 parsed capability fields. |
+| `wifi-listen-v3` | The phone scanned 41 channels and received 38 beacon frames; the firmware also reported 38. Frames can include repeats, and the listener did not record network names. |
+| `ufs-system-wlan-v4` | XNU attached `en0` and the station. The driver and `wifid` observed the interface, and a passive scan reported 15 access points. In the owner's latest Settings test, Wi-Fi remained gray and could not be tapped. |
+
+The driver scan is not the same as a usable Wi-Fi interface. Settings power-on, user-requested scans, association, DHCP and internet access have not been demonstrated. The installer keeps the handoff disabled, and this source snapshot does not provide a supported Wi-Fi image. Keep firmware, logs, and captures from the phone private.
+
+The offline tests model firmware packets, receive-ring ownership, scan parsing and Settings request dispatch. Passing those models does not prove the radio can be enabled from Settings. Do not enable the old MT6768 CONNSYS path unchanged on this board.
 
 ## Evidence interpretation
 

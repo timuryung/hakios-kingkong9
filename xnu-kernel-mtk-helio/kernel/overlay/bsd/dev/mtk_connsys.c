@@ -38,6 +38,7 @@
 #include <kern/thread.h>
 #include <kern/kalloc.h>
 #include <kern/locks.h>
+#include <pexpert/device_tree.h>
 #include <sys/conf.h>
 #include <sys/uio.h>
 #include <sys/proc.h>
@@ -2280,6 +2281,61 @@ connsys_firmware_thread(__unused void *parameter, __unused wait_result_t result)
 	thread_terminate(current_thread());
 }
 
+/* Only an owner that has stopped the command DMA and saved the complete
+ * radio memory may stamp /chosen/kingkong9-wlan. The loader clears the
+ * stamp on return and stops DMA before releasing either backup. */
+extern bool mtk_wifi_adopt_mt6789(vm_offset_t csr, vm_offset_t dma, const uint8_t *address);
+static void
+kk9_wlan_thread(__unused void *parameter, __unused wait_result_t result)
+{
+	mtk_wifi_start(connsys_step);
+	thread_terminate(current_thread());
+}
+
+static bool
+kk9_wlan_init(void)
+{
+	uint32_t step = 0, cpus = 0;
+	DTEntry chosen;
+	void *value;
+	unsigned size;
+	thread_t thread;
+	const uint64_t manifest[] = { 0x314e414c57394b4bULL, 0x18000000, 0x100000,
+	    0xbf000000, 0x600000, 0x7e000000, 0x500000, 15 };
+	if (!PE_parse_boot_argn("kk9_wlan", &step, sizeof(step))) return false;
+	if (step < 14 || step > 16 ||
+	    !PE_parse_boot_argn("cpus", &cpus, sizeof(cpus)) || cpus != 1 ||
+	    SecureDTLookupEntry(NULL, "/chosen", &chosen) != kSuccess ||
+	    SecureDTGetProperty(chosen, "darwin-board", &value, &size) != kSuccess ||
+	    size != 10 || memcmp(value, "kingkong9", 10) ||
+	    SecureDTGetProperty(chosen, "kingkong9-wlan", &value, &size) != kSuccess ||
+	    size != sizeof(manifest) || memcmp(value, manifest, sizeof(manifest)) ||
+	    SecureDTGetProperty(chosen, "mac-address-wifi0", &value, &size) != kSuccess ||
+	    size != 6 || (((uint8_t *)value)[0] & 1) || !memcmp(value, "\0\0\0\0\0\0", 6)) {
+		hakios_host_keep_add("KK9 WLAN: declined invalid loader handoff");
+		return true;
+	}
+	vm_offset_t csr = ml_io_map_unmappable(manifest[1], manifest[2], 0x7 /* VM_WIMG_IO */);
+	vm_offset_t dma = csr ? ml_io_map_unmappable(manifest[3], manifest[4], 0x6 /* VM_WIMG_WCOMB */) : 0;
+	if (!dma) {
+		if (csr) ml_io_unmap(csr, manifest[2]);
+		hakios_host_keep_add("KK9 WLAN: mapping failed");
+		return true;
+	}
+	if (!mtk_wifi_adopt_mt6789(csr, dma, value)) {
+		/* The loader still owns radio shutdown even after a partial attach. */
+		hakios_host_keep_add("KK9 WLAN: controller handoff declined");
+		return true;
+	}
+	connsys_step = step;
+	if (kernel_thread_start_priority(kk9_wlan_thread, NULL, 80, &thread) == KERN_SUCCESS) {
+		thread_deallocate(thread);
+	} else {
+		hakios_host_keep_add("KK9 WLAN: worker failed to start");
+	}
+	return true;
+}
+
 void
 mtk_connsys_init(void)
 {
@@ -2287,6 +2343,7 @@ mtk_connsys_init(void)
 	vm_offset_t spm, misc, mcu;
 	bool on;
 
+	if (kk9_wlan_init()) return;
 	if (!PE_parse_boot_argn("connsys_step", &step, sizeof(step)) || step < 1) {
 		return;
 	}

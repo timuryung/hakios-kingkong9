@@ -1,7 +1,7 @@
-/* OFFLINE candidate: bounded TX15 capability query after main firmware ready.
+/* Bounded TX15 capability query after main firmware ready.
  * Caller MUST retain the ROM/download lifetime, including DMA stop, CONN
  * poweroff, full5MiB EMI and64KiB WLAN RAM restoration on EVERY exit.
- * Not connected to xnu_probe or any boot image yet. No network configured.
+ * No network configured. The caller owns the entire power/restore cycle.
  */
 #ifndef KINGKONG9_WIFI_CAPABILITY_H
 #define KINGKONG9_WIFI_CAPABILITY_H
@@ -20,10 +20,10 @@ static inline void kwcp_run(struct kws_io *io, struct kwcp_result *r,
 {
     volatile uint8_t *zero=(volatile uint8_t *)r;
     for(unsigned i=0;i<sizeof(*r);i++)zero[i]=0;
-    if(!rom->verified || !rom->dma_enabled || rom->stopped || !rom->backed_up || rom->memory_restored ||
+    if(!rom->verified || rom->queries!=2 || rom->error || !rom->dma_enabled || rom->stopped || !rom->backed_up || rom->memory_restored ||
        !download->source_ok || !download->started || !download->ready || download->error ||
        download->configured!=3 || download->dma_bytes!=13824 || download->emi_bytes!=683856 ||
-       download->stream.failed || download->stream.sent!=12 || download->stream.received!=4 ||
+       download->stream.failed || download->stream.error || download->stream.sent!=12 || download->stream.received!=4 ||
        download->stream.tx!=2 || download->stream.rx!=2)return;
     r->entered=true;r->stage=1;
     r->glo_before=kwrom_rd(io,0x4208);
@@ -34,6 +34,18 @@ static inline void kwcp_run(struct kws_io *io, struct kwcp_result *r,
     kwrom_wr(io,0x4208,r->glo_before&~5u);
     if(!kwrom_wait(io,0x4208,15,0,100000)) {r->error=3;return;}
     r->paused=true;r->stage=2;
+    /* Never redirect a live or foreign RX ring. Startup events may already
+     * occupy its descriptors. Preserve them and their hardware producer index. */
+    if(kwrom_rd(io,0x4410)!=KWROM_RAM+0x100 || kwrom_rd(io,0x4414)!=4 ||
+       kwrom_rd(io,0x4418)!=1 || kwrom_rd(io,0x4584) ||
+       kwrom_rd(io,0x433c)!=2 || kwrom_rd(io,0x4338)!=2) {r->error=9;return;}
+    for(unsigned i=0;i<4;i++) {
+        uint64_t desc=KWROM_RAM+0x100+i*16;
+        if(io->read(desc)!=KWROM_RAM+0x5000+i*0x1000 ||
+           io->read(desc+8) || io->read(desc+12)) {r->error=9;return;}
+        uint32_t flags=io->read(desc+4);
+        if(!(flags>>31) && flags!=(3840u<<16)) {r->error=9;return;}
+    }
     /* Distinct descriptors/buffers inside the existing64KiB backup.
      * RX1 retains its ring position after the sixth ROM/INIT reply.
      */
@@ -51,7 +63,7 @@ static inline void kwcp_run(struct kws_io *io, struct kwcp_result *r,
     for(unsigned group=0;group<15;group++)
         if(!kwrom_set(io,0x6020+group*4,group<2?0x0fff0003:0,0xffffffff)) {r->error=4;return;}
     if(!kwrom_set(io,0x60d0,0x11110000,0xffffffff)) {r->error=4;return;}
-    r->glo_running=(r->glo_before&~(1u<<9))|5;
+    r->glo_running=(r->glo_before&~((1u<<9)|10u))|5;
     if(!kwrom_set(io,0x4208,r->glo_running,0x44001e75)) {r->error=4;return;}
     r->configured=true;r->stage=3;
     uint8_t packet[64];
@@ -63,7 +75,11 @@ static inline void kwcp_run(struct kws_io *io, struct kwcp_result *r,
     if(!kwrom_wait(io,0x43fc,0xffff,1,100000) || !(io->read(KWROM_RAM+0x204)&(1u<<31))) {
         r->error=5;return;
     }
-    r->stage=4;r->receive=download->stream;
+    r->stage=4;
+    r->receive.rx=download->stream.rx;
+    r->receive.tx=download->stream.tx;
+    r->receive.sent=download->stream.sent;
+    r->receive.received=download->stream.received;
     uint64_t began=io->ticks();
     for(unsigned count=0;count<8;count++) {
         if(io->ticks()-began>=io->ticks_per_ms*3000) {r->error=6;return;}

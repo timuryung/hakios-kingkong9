@@ -56,6 +56,9 @@ static inline bool kwcp_parse(const uint8_t *frame, unsigned bytes, uint8_t sequ
         at+=size;
     }
     if (at!=length || cap.hardware_count!=1 || cap.software_count!=1 || cap.phy_count!=1) return false;
-    *result=cap; return true;
+    /* This loader has no libc. Avoid emitting a runtime memcpy call. */
+    volatile unsigned char *dst=(volatile unsigned char *)result;
+    for(unsigned i=0;i<sizeof(cap);i++)dst[i]=((const unsigned char *)&cap)[i];
+    return true;
 }
 #endif

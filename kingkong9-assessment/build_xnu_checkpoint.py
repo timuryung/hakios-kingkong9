@@ -22,6 +22,8 @@ ap.add_argument('--wifi-wmt-extended',action='store_true',help='Accept bounded v
 ap.add_argument('--wifi-wlan-state',action='store_true',help='After WMT initialization, take driver ownership and read the WLAN DMA baseline; no DMA enable')
 ap.add_argument('--wifi-wlan-rom',action='store_true',help='After native idle-baseline proof, bounded WLAN ROM version queries over TX3/RX1, then power off and restore reserved RAM')
 ap.add_argument('--wifi-wlan-download',action='store_true',help='After native ROM transport proof, load exact soc2_2 main WLAN firmware, verify ready, then restore')
+ap.add_argument('--wifi-wlan-capability',action='store_true',help='After verified startup, request NIC capabilities on TX15 before shutdown')
+ap.add_argument('--wifi-wlan-listen',action='store_true',help='Run one passive beacon receive test after the capability reply')
 ap.add_argument('--gpu-power-cycle',action='store_true',help='MT6789 bounded GPU power/ID/shutdown test; no PMIC or voltage writes')
 ap.add_argument('--gpu-jobs',action='store_true',help='Fixed G57 write jobs in private loader RAM, reset and power down afterward')
 ap.add_argument('--gpu-xnu',action='store_true',help='Hold verified G57 power for XNU; reset and restore domains on loader return')
@@ -57,6 +59,8 @@ assert not args.wifi_wlan_state or args.wifi_wmt_init
 assert not args.wifi_wmt_extended or args.wifi_wmt_init
 assert not args.wifi_wlan_rom or (args.wifi_wlan_state and args.wifi_wmt_extended)
 assert not args.wifi_wlan_download or args.wifi_wlan_rom
+assert not args.wifi_wlan_capability or args.wifi_wlan_download
+assert not args.wifi_wlan_listen or args.wifi_wlan_capability
 assert not args.gpu_power_snapshot or (args.gic_snapshot and (args.checkpoint==20 or args.gpu_xnu) and args.avb_footer)
 assert not args.gpu_pmic_snapshot or args.gpu_power_snapshot
 assert not args.gpu_power_cycle or args.gpu_pmic_snapshot
@@ -398,6 +402,8 @@ if args.wifi_state_snapshot or args.wifi_supply_cycle:
         if args.wifi_wlan_state:definitions['PROBE_WIFI_WLAN_STATE']=1
         if args.wifi_wlan_rom:definitions['PROBE_WIFI_WLAN_ROM']=1
         if args.wifi_wlan_download:definitions.update(PROBE_WIFI_WLAN_DOWNLOAD=1,PROBE_WIFI_DL_SOURCE=wifi_download_source)
+        if args.wifi_wlan_capability:definitions['PROBE_WIFI_WLAN_CAPABILITY']=1
+        if args.wifi_wlan_listen:definitions['PROBE_WIFI_WLAN_LISTEN']=1
         for n,r in enumerate(wifi_firmware_plan['images']):
             definitions.update({f'PROBE_WIFI_FW{n}_OFFSET':r['blob_offset'],f'PROBE_WIFI_FW{n}_BYTES':r['payload_bytes'],f'PROBE_WIFI_FW{n}_HASH':r['fnv1a64']})
     if args.wifi_supply_cycle:
@@ -607,6 +613,18 @@ if args.wifi_wlan_rom:
         data=(REPO/'loader'/name).read_bytes();(OUT/name).write_bytes(data)
         wifi_wlan_rom_sources[name]=hashlib.sha256(data).hexdigest()
 wifi_wlan_download_sources={}
+wifi_capability_sources={}
+wifi_listen_sources={}
+if args.wifi_wlan_listen:
+    for path in (REPO/'loader/kingkong9_wifi_listen.h',REPO/'kernel/overlay/bsd/dev/mtk_wifi_scan.h',REPO/'kernel/overlay/bsd/dev/mtk_wifi_rx.h'):
+        data=path.read_bytes()
+        (OUT/path.name).write_bytes(data)
+        wifi_listen_sources[path.name]=hashlib.sha256(data).hexdigest()
+if args.wifi_wlan_capability:
+    for name in ('kingkong9_wifi_capability.h','kingkong9_wifi_capability_protocol.h'):
+        data=(REPO/'loader'/name).read_bytes()
+        (OUT/name).write_bytes(data)
+        wifi_capability_sources[name]=hashlib.sha256(data).hexdigest()
 if args.wifi_wlan_download:
     for name in ('kingkong9_wifi_download.h','kingkong9_wifi_download_stream.h','kingkong9_wifi_download_protocol.h'):
         data=(REPO/'loader'/name).read_bytes();(OUT/name).write_bytes(data)
@@ -712,6 +730,10 @@ report={'checkpoint':args.checkpoint,'image_sha256':hashlib.sha256(image).hexdig
         'wifi_wlan_rom_sources':wifi_wlan_rom_sources,
         'wifi_wlan_download':args.wifi_wlan_download,
         'wifi_wlan_download_sources':wifi_wlan_download_sources,
+        'wifi_wlan_capability':args.wifi_wlan_capability,
+        'wifi_wlan_listen':args.wifi_wlan_listen,
+        'wifi_listen_sources':wifi_listen_sources,
+        'wifi_capability_sources':wifi_capability_sources,
         'wifi_wlan_state_source_sha256':hashlib.sha256(wifi_wlan_state_header).hexdigest() if wifi_wlan_state_header else None,
         'wifi_wmt_init_sources':wifi_init_sources,
         'wifi_stp_sources':wifi_stp_sources,

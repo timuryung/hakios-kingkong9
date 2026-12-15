@@ -9,8 +9,16 @@
 #include "kingkong9_wifi_wlan_state.h"
 #include "kingkong9_wifi_wlan_protocol.h"
 #define KWROM_RAM 0xbf000000ULL
+#if defined(PROBE_WIFI_XNU_HANDOFF)
+#if PROBE_WIFI_DMA_BACKUP_BYTES != 0x600000 || PROBE_WIFI_FW_BACKUP_BYTES != 0x500000
+#error "The XNU handoff requires both complete radio backups"
+#endif
+#define KWROM_BACKUP PROBE_WIFI_DMA_BACKUP
+#define KWROM_RAM_BYTES PROBE_WIFI_DMA_BACKUP_BYTES
+#else
 #define KWROM_BACKUP 0x208600000ULL
 #define KWROM_RAM_BYTES 0x10000u
+#endif
 #define KWROM_SLOTS 4u
 struct kwrom_result {
     bool entered,backed_up,dma_enabled,stopped,memory_restored,own_restored,verified;

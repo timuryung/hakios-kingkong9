@@ -147,6 +147,32 @@ if not (args.restore_only or args.verify_only):
                     assert set(build['wifi_wlan_download_sources'])=={'kingkong9_wifi_download.h','kingkong9_wifi_download_stream.h','kingkong9_wifi_download_protocol.h','wifi-wlan-download-plan.json','wifi-wlan-download-payload.bin'}
                     for name,digest in build['wifi_wlan_download_sources'].items():
                         assert hashlib.sha256((ARTIFACTS/name).read_bytes()).hexdigest()==digest
+                    if build.get('wifi_wlan_capability'):
+                        from parse_wifi_wlan_download import parse as parse_ready
+                        prior=HERE/'xnu-bringup/checkpoint-20-avb-wifi-download-v2'
+                        evidence=json.loads((prior/'device-test-state.json').read_text())
+                        assert all(evidence.get(k) for k in ('wifi_wlan_firmware_ready_verified','wifi_wlan_reserved_ram_restored',
+                            'wifi_firmware_copy_verified','normal_rooted_a_restored','boot_b_stock_hash_verified','shared_super_unchanged'))
+                        assert parse_ready((prior/'device-console-ramoops.txt').read_bytes())['complete']
+                        assert set(build['wifi_capability_sources'])=={'kingkong9_wifi_capability.h','kingkong9_wifi_capability_protocol.h'}
+                        for name,digest in build['wifi_capability_sources'].items():
+                            assert hashlib.sha256((ARTIFACTS/name).read_bytes()).hexdigest()==digest
+                        required={'wifi-cap-'+s for s in ('foreign','pause','scheduler','tx','rx','async','stale','bad-tlv','bad-ring')}
+                        assert required<={t['case'] for t in emulator['tests']}
+                        assert all(t.get('wifi_capability_fixture') for t in emulator['tests'])
+                        if build.get('wifi_wlan_listen'):
+                            from parse_wifi_wlan_capability import parse as parse_capability
+                            prior=HERE/'xnu-bringup/checkpoint-20-avb-wifi-capability-v1'
+                            evidence=json.loads((prior/'device-test-state.json').read_text())
+                            assert all(evidence.get(k) for k in ('wifi_capability_verified','wifi_wlan_reserved_ram_restored',
+                                'wifi_firmware_copy_verified','normal_rooted_a_restored','boot_b_stock_hash_verified','shared_super_unchanged'))
+                            assert parse_capability((prior/'device-console-ramoops.txt').read_bytes())['complete']
+                            assert set(build['wifi_listen_sources'])=={'kingkong9_wifi_listen.h','mtk_wifi_scan.h','mtk_wifi_rx.h'}
+                            for name,digest in build['wifi_listen_sources'].items():
+                                assert hashlib.sha256((ARTIFACTS/name).read_bytes()).hexdigest()==digest
+                            required={'wifi-listen-'+s for s in ('foreign','irq','mask-drop','ring','basic','activate','request','oversize','deactivate','quiet','stale')}
+                            assert required<={t['case'] for t in emulator['tests']} and len(emulator['tests'])>=108
+                            assert all(t.get('wifi_listen_fixture') for t in emulator['tests'])
             else:
                 assert all(t.get('wifi_wlan_ownership_only') and t.get('wifi_wlan_ownership_restored') and not t['wifi_pdma_writes_permitted'] for t in emulator['tests'])
     if build.get('wifi_state_read_only_snapshot'):
@@ -378,6 +404,19 @@ if not (args.restore_only or args.verify_only):
             state['wifi_wlan_firmware_ready_verified']=download['complete'] and state.get('wifi_wlan_rom_verified',False)
             state['wifi_network_connection_verified']=False
             (OUT/'wifi-wlan-download-result.json').write_text(json.dumps(dict(download,image_sha256=build['image_sha256'],log_sha256=hashlib.sha256(log).hexdigest()),indent=2)+'\n')
+            if build.get('wifi_wlan_capability'):
+                from parse_wifi_wlan_capability import parse as parse_cap
+                cap=parse_cap(log)
+                state['wifi_capability_verified']=cap['complete'] and state['wifi_wlan_firmware_ready_verified']
+                if build.get('wifi_wlan_listen'):
+                    from parse_wifi_listen import parse as parse_listen
+                    received=parse_listen(log)
+                    state['wifi_scan_complete']=received['scan_complete'] and state['wifi_capability_verified']
+                    state['wifi_beacon_rx_verified']=received['beacon_rx_verified'] and state['wifi_scan_complete']
+                    (OUT/'wifi-listen-result.json').write_text(json.dumps(dict(received,image_sha256=build['image_sha256'],
+                        log_sha256=hashlib.sha256(log).hexdigest()),indent=2)+'\n')
+                (OUT/'wifi-capability-result.json').write_text(json.dumps(dict(cap,image_sha256=build['image_sha256'],
+                    log_sha256=hashlib.sha256(log).hexdigest()),indent=2)+'\n')
         if build.get('wifi_state_read_only_snapshot'):
             from parse_wifi_snapshot import parse as parse_wifi
             wifi=parse_wifi(log)

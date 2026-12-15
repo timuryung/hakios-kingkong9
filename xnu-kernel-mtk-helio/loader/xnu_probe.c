@@ -4,6 +4,13 @@
  */
 #include <stdint.h>
 #include "checkpoint_config.h"
+#if defined(PROBE_WIFI_XNU_HANDOFF)
+#if !defined(PROBE_WIFI_WLAN_CAPABILITY) || defined(PROBE_WIFI_WLAN_LISTEN) || !defined(PROBE_XNU_FB) || PROBE_CHECKPOINT != 54
+#error "Wi-Fi handoff requires the bounded display build and dedicated capability callback"
+#endif
+#include "kingkong9_wifi_resume.h"
+#define probe_returned kk9_finish
+#endif
 
 extern uint8_t _start[];
 extern uint8_t probe_vectors[];
@@ -105,9 +112,48 @@ static struct kwrom_result kwrom_native_result;
 #if defined(PROBE_WIFI_WLAN_DOWNLOAD)
 #include "kingkong9_wifi_download.h"
 static struct kwdl_result kwdl_native_result;
+#if defined(PROBE_WIFI_WLAN_CAPABILITY)
+#include "kingkong9_wifi_capability.h"
+static struct kwcp_result kwcp_native_result;
+#if defined(PROBE_WIFI_XNU_HANDOFF)
+#include "kingkong9_wifi_handoff.h"
+static bool kk9_returned;
+static void kk9_wlan_enter(struct kws_io *io)
+{
+    struct kwcp_result *cap=&kwcp_native_result;
+    if(!cap->verified || cap->error || cap->stage!=5 ||
+       !kwrom_native_result.backed_up || !kwf_native_result.backed_up ||
+       !kwdl_native_result.ready || !kk9_wlan_reserved(io))return;
+    uint32_t glo=kwrom_rd(io,0x4208),mask=kwrom_rd(io,0x4204);
+    if((glo&0x205)!=5 || kwrom_rd(io,0x43f8)!=1 || kwrom_rd(io,0x43fc)!=1 ||
+       (mask&~(1u<<29)) || kwrom_rd(io,0x4334))return;
+    kwrom_wr(io,0x4208,glo&~5u);
+    if(!kwrom_wait(io,0x4208,15,0,100000))return;
+    if(mask==(1u<<29) && kwrom_rd(io,0x4204)==mask)kwrom_wr(io,0x4204,0);
+    if(kwrom_rd(io,0x4204) || !kk9_publish(io))return;
+    kk9_enter(XNU_ENTRY,XNU_BOOT_ARGS);
+    io->write(PROBE_WIFI_HANDOFF_DT,0);
+    kk9_returned=true;
+}
+#endif
+#if defined(PROBE_WIFI_WLAN_LISTEN)
+#include "kingkong9_wifi_listen.h"
+static struct kwln_result kwln_native_result;
+#endif
+#endif
 static void kwdl_native_probe(struct kws_io *io,const struct kwrom_result *rom) {
     kwdl_run(io,&kwdl_native_result,rom,PROBE_WIFI_DL_SOURCE,
              kwf_native_result.backed_up==3 && !kwf_native_result.restored && kwm_native_result.ready);
+#if defined(PROBE_WIFI_WLAN_CAPABILITY)
+    if(kwdl_native_result.ready)
+        kwcp_run(io,&kwcp_native_result,rom,&kwdl_native_result);
+#if defined(PROBE_WIFI_XNU_HANDOFF)
+    kk9_wlan_enter(io);
+#endif
+#if defined(PROBE_WIFI_WLAN_LISTEN)
+    kwln_run(io,&kwln_native_result,&kwcp_native_result);
+#endif
+#endif
 }
 #endif
 #endif
@@ -257,6 +303,34 @@ static bool kws_native_cycle(void)
         puts(" status=");hex(d->status[i]);puts(" data:");
         for(unsigned j=0;j<d->reply_bytes[i] && j<128;j++){putc(' ');hex(d->replies[i][j]);}putc('\n');
     }
+#if defined(PROBE_WIFI_WLAN_CAPABILITY)
+    const struct kwcp_result *cap=&kwcp_native_result;
+#if defined(PROBE_WIFI_WLAN_LISTEN)
+    const struct kwln_result *listen=&kwln_native_result;
+    puts("WiFi WLAN guard: bad=");hex(listen->bad);putc('\n');
+    for(unsigned i=0;i<10;i++){
+        puts("WiFi WLAN guard word: ");hex(i);putc(' ');hex(listen->before[i]);putc(' ');hex(listen->paused[i]);putc('\n');
+    }
+    puts("WiFi WLAN receive: stage=");hex(listen->stage);puts(" error=");hex(listen->error);
+    puts(" sent=");hex(listen->sent);puts(" events=");hex(listen->events);
+    puts(" frames=");hex(listen->frames);puts(" beacons=");hex(listen->beacons);
+    puts(" channels=");hex(listen->channels);puts(" reported=");hex(listen->reported);
+    puts(" done=");hex(listen->done);putc('\n');
+#endif
+    puts("WiFi WLAN capability: entered=");hex(cap->entered);puts(" stage=");hex(cap->stage);
+    puts(" error=");hex(cap->error);puts(" sent=");hex(cap->sent);puts(" verified=");hex(cap->verified);
+    puts(" ignored=");hex(cap->ignored);puts(" product=");hex(cap->capability.product);
+    puts(" software=");hex(cap->capability.software);puts(" band5=");hex(cap->capability.band5);
+    puts(" length=");hex(cap->reply_bytes);putc('\n');
+    for(unsigned i=0;i<cap->reply_bytes && i<KWCP_MAX_RX;i+=64) {
+        puts("WiFi WLAN capability data: ");hex(i);putc(' ');
+        for(unsigned j=i;j<i+64 && j<cap->reply_bytes && j<KWCP_MAX_RX;j++) {
+            putc("0123456789abcdef"[cap->reply[j]>>4]);
+            putc("0123456789abcdef"[cap->reply[j]&15]);
+        }
+        putc('\n');
+    }
+#endif
 #endif
 #endif
 #endif
@@ -523,6 +597,8 @@ static void android(void)
 	    (header[5] + 7) & ~7ULL, (uint64_t)_start, (uint64_t)_start + header[6]);
 }
 
+#include "checkpoint_graphics_log.h"
+
 void probe_returned(uint64_t log, uint64_t length, uint64_t reason, uint64_t code,
     uint64_t elr, uint64_t far) __attribute__((noreturn));
 #if defined(PROBE_FB_BASE)
@@ -564,6 +640,13 @@ void probe_returned(uint64_t log, uint64_t length, uint64_t reason, uint64_t cod
 	if (log >= XNU_PHYS_BASE && log < XNU_PHYS_BASE + XNU_MEMORY_SIZE &&
 	    length <= XNU_PHYS_BASE + XNU_MEMORY_SIZE - log && length <= 0x180000) {
 		const volatile char *p = (const volatile char *)log;
+		uint64_t diagnostic_room = log_at + 2048 < PROBE_CONSOLE_SIZE - 12
+		    ? PROBE_CONSOLE_SIZE - 12 - log_at - 2048 : 0;
+		if (length > diagnostic_room && diagnostic_room > 32768) {
+			puts("\n--- selected graphics diagnostics ---\n");
+			probe_graphics_log(p, length, 16384);
+			puts("--- selected graphics diagnostics end ---\n");
+		}
 		puts("XNU log follows:\n");
 		/* Keep the end (including return guards) and room for console/Android
 		 * restoration markers when the thumbnail and kernel log exceed pstore. */
@@ -690,7 +773,7 @@ void probe_main(uint64_t dtb)
 #if defined(PROBE_WIFI_STATE)
     kw_snapshot();
 #endif
-#if defined(PROBE_WIFI_SUPPLIES)
+#if defined(PROBE_WIFI_SUPPLIES) && !defined(PROBE_WIFI_XNU_HANDOFF)
     if (!kws_native_cycle()) {puts("WiFi supply restoration incomplete; declining XNU\n");android();}
 #endif
 #if defined(PROBE_GPU_POWER_CYCLE)
@@ -771,5 +854,13 @@ void probe_main(uint64_t dtb)
 	ucr_watchdog_pet();
 #endif
 	puts("Entering real XNU at "); hex(XNU_ENTRY); putc('\n');
+#if defined(PROBE_WIFI_XNU_HANDOFF)
+    bool clean=kws_native_cycle();
+    if(!clean)puts("WiFi return: incomplete restoration\n");
+    if(!kk9_returned)kk9_finish(0,0,2,0,0,0);
+    kk9_finish(kk9_return_values[0],kk9_return_values[1],kk9_return_values[2],
+        kk9_return_values[3],kk9_return_values[4],kk9_return_values[5]);
+#else
 	probe_enter(XNU_ENTRY, XNU_BOOT_ARGS);
+#endif
 }

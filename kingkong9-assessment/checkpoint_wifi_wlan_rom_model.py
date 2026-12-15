@@ -35,7 +35,8 @@ class WifiWlanRomModel(WifiWlanStateModel):
             if kind==UC_MEM_WRITE:
                 assert self.backup_writes==self.size//4
                 if on:
-                    assert address+size<=self.ram+0x9000
+                    if address+size>self.ram+0x9000:
+                        assert self.extra_tx_allowed(address,size)
                     self.ram_writes+=1
                 else:
                     # Outer rollback restores the original reset register too;
@@ -44,6 +45,9 @@ class WifiWlanRomModel(WifiWlanStateModel):
                     self.ram_restore_writes+=1
         for start in (self.ram,self.backup):
             self.uc.hook_add(UC_HOOK_MEM_READ|UC_HOOK_MEM_WRITE,access,begin=start,end=start+self.size-1)
+
+    def extra_tx_allowed(self,address,size):
+        return False
 
     def radio(self,address,size):
         off=address-0x18000000

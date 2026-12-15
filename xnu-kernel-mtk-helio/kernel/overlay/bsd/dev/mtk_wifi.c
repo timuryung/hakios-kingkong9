@@ -36,10 +36,12 @@
 #include <pexpert/pexpert.h>
 #include <sys/hakios_input.h>
 #include "hakios_board.h"
+#include "mtk_wifi_rx.h"
+#include "mtk_wifi_scan.h"
 /* CONNSYS's memory and the Wi-Fi's DMA memory, both outside the kernel's: the board file's [connsys] */
 #define MTK_CONNSYS_EMI_PHYS        ((uint32_t)hakios_board()->connsys.emi)
 #define MTK_CONNSYS_EMI_SIZE        (hakios_board()->connsys.emi_size)
-#define HAKIOS_WIFI_DMA_PHYS           ((uint32_t)hakios_board()->connsys.wifi_dma)
+#define HAKIOS_WIFI_DMA_PHYS           (wf_kk9 ? 0xbf000000u : (uint32_t)hakios_board()->connsys.wifi_dma)
 #define HAKIOS_WIFI_DMA_SIZE           (hakios_board()->connsys.wifi_dma_size)
 #include <sys/hakios_net.h>
 #include <sys/hakios_sta.h>
@@ -105,7 +107,8 @@ extern void delay(int usec);
 #define INIT_CMD_ID_ACCESS_REG          3
 #define INIT_EVENT_ID_CMD_RESULT        1
 #define INIT_EVENT_ID_ACCESS_REG        2
-#define INIT_RXD_SIZE                   16      /* CONNAC_INIT_EVT_RX_DESC_LENGTH */
+static uint32_t wf_rxd_size = 16;
+static bool wf_kk9;
 #define INIT_EVENT_SIZE                 8       /* CONNAC_RX_INIT_EVENT_LENGTH */
 #define FW_CHUNK                        2048    /* CMD_PKT_SIZE_FOR_IMAGE */
 
@@ -128,7 +131,7 @@ static bool wf_tx_ok;
 /* the TX rings this driver uses, gen4m's numbering (TX_RING_*_IDX) and the hardware's (connac_bus_info) */
 enum { WF_TX_DATA = 0, WF_TX_CMD = 1, WF_TX_FWDL = 2, WF_TX_COUNT };
 static const uint32_t wf_tx_hw[WF_TX_COUNT] = { 0, 15, 3 };
-static const uint32_t wf_tx_sw[WF_TX_COUNT] = { 0, 2, 3 };     /* (what the base's extension is indexed by) */
+static const uint32_t wf_tx_sw[WF_TX_COUNT] = { 0, 2, 3 };
 static uint32_t wf_tx_cidx[WF_TX_COUNT];
 enum { WF_RX_DATA = 0, WF_RX_EVENT = 1, WF_RX_COUNT };
 static uint32_t wf_rx_cidx[WF_RX_COUNT];
@@ -165,7 +168,7 @@ wf_bus(uint32_t chip)
 		{ 0x80020000, 0x000B0000, 0x00010000 }, { 0x81020000, 0x000C0000, 0x00010000 },
 	};
 
-	if (chip < 0x40000) {
+	if (chip < (wf_kk9 ? 0xe0000u : 0x40000u)) {
 		return chip;
 	}
 	for (unsigned i = 0; i < sizeof(map) / sizeof(map[0]); i++) {
@@ -197,12 +200,18 @@ wf_wr(uint32_t chip, uint32_t value)
 static volatile uint32_t *
 wf_desc(bool tx, unsigned ring, unsigned slot)
 {
+	if (wf_kk9 && ring == 1) {
+		return (volatile uint32_t *)(wf_dma + (tx ? 0x200u : 0x100u) + slot * 16u);
+	}
 	return (volatile uint32_t *)(wf_dma + WF_DESC + ((tx ? 0 : WF_TX_COUNT) + ring) * 0x200u + slot * 16u);
 }
 
 static uint32_t
 wf_buf_offset(bool tx, unsigned ring, unsigned slot)
 {
+	if (wf_kk9 && ring == 1) {
+		return (tx ? 0x9000u : 0x5000u) + slot * WF_SLOT_SIZE;
+	}
 	return WF_BUFS + ((tx ? 0 : WF_TX_COUNT) + ring) * (WF_SLOTS * WF_SLOT_SIZE) + slot * WF_SLOT_SIZE;
 }
 
@@ -273,10 +282,10 @@ static bool
 wf_tx(unsigned ring, const void *frame, uint32_t length)
 {
 	const uint32_t hw = WPDMA_TX_RING + wf_tx_hw[ring] * 0x10u;
-	uint32_t slot = wf_tx_cidx[ring], next = (slot + 1) % WF_SLOTS;
+	uint32_t slot = wf_tx_cidx[ring], next = (slot + 1) % (wf_kk9 && ring == WF_TX_CMD ? 4u : WF_SLOTS);
 	volatile uint32_t *d = wf_desc(true, ring, slot);
 
-	if (length > WF_SLOT_SIZE) {
+	if (length > WF_SLOT_SIZE || (wf_kk9 && (ring != WF_TX_CMD || !(d[1] & (1u << 31))))) {
 		return false;
 	}
 	memcpy((void *)(wf_dma + wf_buf_offset(true, ring, slot)), frame, length);
@@ -301,7 +310,7 @@ static int
 wf_rx(unsigned ring, uint8_t *frame, uint32_t room, unsigned wait_ms)
 {
 	const uint32_t hw = WPDMA_RX_RING + ring * 0x10u;
-	uint32_t slot = (wf_rx_cidx[ring] + 1) % WF_SLOTS;
+	uint32_t slot = (wf_rx_cidx[ring] + 1) % (wf_kk9 && ring == WF_RX_EVENT ? 4u : WF_SLOTS);
 	volatile uint32_t *d = wf_desc(false, ring, slot);
 	uint32_t length;
 
@@ -365,20 +374,24 @@ wf_init_event(uint8_t seq, uint8_t *eid, uint8_t *body, uint32_t room, unsigned 
 	int got;
 
 	while ((got = wf_rx(WF_RX_EVENT, frame, sizeof(frame), wait_ms)) >= 0) {
-		if (got < INIT_RXD_SIZE + INIT_EVENT_SIZE) {
+		uint32_t length = 0;
+		if ((uint32_t)got < wf_rxd_size + INIT_EVENT_SIZE) {
 			continue;
 		}
-		if (frame[INIT_RXD_SIZE + 5] != seq) {
-			hakios_host_keep_add("connsys: step 12: an event %#x of sequence %u, not %u", frame[INIT_RXD_SIZE + 4],
-			    frame[INIT_RXD_SIZE + 5], seq);
+		if (wf_rxd_size == 20 && !wf_rx_event_length(frame, (uint32_t)got, wf_rxd_size, INIT_EVENT_SIZE, &length)) {
 			continue;
 		}
-		*eid = frame[INIT_RXD_SIZE + 4];
-		got -= INIT_RXD_SIZE + INIT_EVENT_SIZE;
+		if (frame[wf_rxd_size + 5] != seq) {
+			hakios_host_keep_add("connsys: step 12: an event %#x of sequence %u, not %u", frame[wf_rxd_size + 4],
+			    frame[wf_rxd_size + 5], seq);
+			continue;
+		}
+		*eid = frame[wf_rxd_size + 4];
+		got = wf_rxd_size == 20 ? (int)length : got - (int)(wf_rxd_size + INIT_EVENT_SIZE);
 		if ((uint32_t)got > room) {
 			got = (int)room;
 		}
-		memcpy(body, frame + INIT_RXD_SIZE + INIT_EVENT_SIZE, (uint32_t)got);
+		memcpy(body, frame + wf_rxd_size + INIT_EVENT_SIZE, (uint32_t)got);
 		return got;
 	}
 	return -1;
@@ -724,30 +737,20 @@ static void wf_rx_ethernet(const uint8_t *frame, uint32_t length, bool protected
 static void
 wf_rx_frame(const uint8_t *f, uint32_t got)
 {
-	const uint16_t count = got >= 16 ? (uint16_t)(f[0] | f[1] << 8) : 0, type = got >= 16 ? (uint16_t)(f[2] | f[3] << 8) : 0;
-	const unsigned groups = (type >> 9) & 0xf;
-	uint32_t at = 16, rx_vector = 0, length;
+	struct wf_rx_layout layout;
+	uint32_t at, rx_vector, length;
 	const uint8_t *frame;
 	int rssi = -100;
 
 	wf_frames++;
 	/* (all of it inside what was received: the descriptor's count is the firmware's word, not a bound) */
-	if (got < 16 || count > got || (((type >> 13) & 7) != RX_PKT_TYPE_RX_DATA && (type & 0xe00f) != 0xe001)) {
+	if (!wf_rx_frame_layout(f, got, wf_rxd_size, &layout)) {
 		return;
 	}
-	at += (groups & 8) ? 16 : 0;
-	at += (groups & 1) ? 16 : 0;
-	at += (groups & 2) ? 8 : 0;
-	if (groups & 4) {
-		rx_vector = at;
-		at += 24;
-	}
-	at += (f[6] & 0x40) ? 2 : 0;
-	if (count < at + 14) {
-		return;
-	}
+	at = layout.payload;
+	rx_vector = layout.vector;
 	frame = f + at;
-	length = count - at;
+	length = layout.count - at;
 	/*
 	 * Data only from the access point joined (its WTBL entry, which the hardware found by the transmitter's address),
 	 * whole (no FCS, ICV, cipher or length error: RX_STATUS_FLAG_*) -- and once the keys are in, only what came
@@ -822,14 +825,14 @@ wf_pump(uint8_t eid, uint8_t seq, uint8_t *body, uint32_t room)
 		wf_rx_frame(wf_frame_buf, (uint32_t)got);
 	}
 	while (found < 0 && (got = wf_rx(WF_RX_EVENT, wf_frame_buf, sizeof(wf_frame_buf), 0)) >= 0) {
-		const uint8_t *e = wf_frame_buf + INIT_RXD_SIZE;
-		const uint32_t length = (uint32_t)got > INIT_RXD_SIZE + WIFI_EVENT_SIZE ? (uint32_t)got - INIT_RXD_SIZE -
-		    WIFI_EVENT_SIZE : 0;
+		if ((uint32_t)got < wf_rxd_size) continue;
+		const uint8_t *e = wf_frame_buf + wf_rxd_size;
+		uint32_t length = 0;
 		const uint16_t type = (uint16_t)(wf_frame_buf[2] | wf_frame_buf[3] << 8);
 
 		/* (frames come here too: the scan's beacons and probe responses -- run 442, eight of them as "events") */
-		if (got >= 16 && (type & 0xe00f) != 0xe000) {
-			if (wf_other_events++ < 2) {
+		if ((type & 0xe00f) != 0xe000) {
+			if (!wf_kk9 && got >= 24 && wf_other_events++ < 2) {
 				const uint8_t *b = wf_frame_buf;
 
 				hakios_host_keep_add("connsys: a frame on RX 1, type %#x, %d bytes: %02x%02x%02x%02x %02x%02x%02x%02x "
@@ -838,10 +841,18 @@ wf_pump(uint8_t eid, uint8_t seq, uint8_t *body, uint32_t room)
 				    b[22], b[23]);
 			}
 			wf_rx_frame(wf_frame_buf, (uint32_t)got);
-		} else if (got >= INIT_RXD_SIZE + WIFI_EVENT_SIZE && e[4] == eid && (seq == 0 || e[5] == seq)) {
+			continue;
+		}
+		if ((uint32_t)got < wf_rxd_size + WIFI_EVENT_SIZE) continue;
+		if (wf_rxd_size == 20) {
+			if (!wf_rx_event_length(wf_frame_buf, (uint32_t)got, wf_rxd_size, WIFI_EVENT_SIZE, &length)) continue;
+		} else {
+			length = (uint32_t)got - wf_rxd_size - WIFI_EVENT_SIZE;
+		}
+		if (e[4] == eid && (seq == 0 || e[5] == seq)) {
 			found = (int)(length < room ? length : room);
 			memcpy(body, e + WIFI_EVENT_SIZE, (uint32_t)found);
-		} else if (got >= INIT_RXD_SIZE + WIFI_EVENT_SIZE) {
+		} else {
 			/* kept for whoever waits for it next (the interface's poll may be the one that finds it) */
 			struct wf_mail *m = &wf_mail[wf_mail_next++ % WF_MAIL];
 
@@ -933,8 +944,10 @@ wf_step14(void)
 			if ((b[0] | b[1] | b[2] | b[3] | b[4] | b[5]) != 0 && !(b[0] & 1) && !wf_net_made) {
 				memcpy(wf_address, b, 6);
 			}
-			snprintf(part, sizeof(part), " address %02x:%02x:%02x:..:%02x", b[0], b[1], b[2], b[5]);
-			strlcat(line, part, sizeof(line));
+			if (!wf_kk9) {
+				snprintf(part, sizeof(part), " address %02x:%02x:%02x:..:%02x", b[0], b[1], b[2], b[5]);
+				strlcat(line, part, sizeof(line));
+			}
 		} else if (tag == 0x8 && length >= 4) {        /* TAG_CAP_PHY_CAP */
 			snprintf(part, sizeof(part), " HT %u VHT %u 5 GHz %u", b[0], b[1], b[2]);
 			strlcat(line, part, sizeof(line));
@@ -948,7 +961,7 @@ wf_step14(void)
 	(void)wf_cmd(CMD_ID_BASIC_CONFIG, true, basic, sizeof(basic));
 	hakios_host_keep_add("connsys: step 14 [%u ms]: the firmware is%s (%u elements, %d bytes); basic configuration %s",
 	    wf_ms(), line, elements, got, wf_tx_ok ? "sent" : "NOT TAKEN");
-	return true;
+	return !wf_kk9 || wf_tx_ok;
 }
 
 static bool
@@ -970,7 +983,7 @@ wf_bss_active(bool on)
 static bool
 wf_scan(void)
 {
-	static uint8_t scan[1188], done[64];
+	static uint8_t scan[WF_SCAN_V2_BYTES], done[64];
 	static uint8_t scan_seq;
 	const uint32_t began = wf_ms();
 	int got;
@@ -985,19 +998,21 @@ wf_scan(void)
 	if (!wf_net.joined && !wf_bss_active(true)) {
 		return false;
 	}
-	bzero(scan, sizeof(scan));
-	scan[0] = ++scan_seq;
-	scan[1] = 0;                            /* BSS 0 */
-	scan[2] = 1;                            /* active */
-	scan[3] = 1;                            /* SCAN_REQ_SSID_WILDCARD */
-	scan[6] = 0x02;                         /* ENUM_SCN_DBDC_SCAN_DIS */
-	scan[7] = 1;                            /* version 1 */
-	scan[158] = 0;                          /* every channel */
+	if (++scan_seq == 0) scan_seq = 1;
+	if (!wf_scan_passive(scan, sizeof(scan), scan_seq)) return false;
+	if (!wf_kk9) scan[2] = 1;              /* legacy active scan */
 	(void)wf_cmd(CMD_ID_SCAN_REQ_V2, true, scan, sizeof(scan));
-	got = wf_tx_ok ? wf_wait(EVENT_ID_SCAN_DONE, 0, done, sizeof(done), 10000) : -1;
-	if (!wf_net.joined) {
-		(void)wf_bss_active(false);
+	got = -1;
+	for (unsigned attempt = 0; wf_tx_ok && attempt < 8; attempt++) {
+		uint32_t elapsed = wf_ms() - began;
+		if (elapsed >= 10000) break;
+		got = wf_wait(EVENT_ID_SCAN_DONE, 0, done, sizeof(done), 10000 - elapsed);
+		if (got < 0 || !wf_kk9) break;
+		struct wf_scan_report report;
+		if (wf_scan_done(done, (uint32_t)got, scan_seq, &report)) break;
+		got = -1;
 	}
+	if (!wf_net.joined && !wf_bss_active(false) && wf_kk9) return false;
 	hakios_host_keep_add("connsys: step 15 [%u ms]: scan %u %s in %u ms (done's sequence %u, %u channels): %u heard, %u frames",
 	    wf_ms(), scan_seq, got >= 0 ? "done" : wf_tx_ok ? "NOT DONE" : "NOT TAKEN", wf_ms() - began, got >= 1 ? done[0] : 0,
 	    got >= 5 ? done[4] : 0, wf_heard_count, wf_frames);
@@ -1012,6 +1027,7 @@ wf_step15(void)
 	if (!wf_scan()) {
 		return false;
 	}
+	if (wf_kk9) return true; /* Keep network identifiers out of the diagnostic log. */
 	for (unsigned i = 0, n = 0; i < wf_heard_count && n < 6; i++) {
 		const struct hakios_sta_bss *b = &wf_heard[i];
 
@@ -1131,7 +1147,7 @@ wf_tx_msdu(const uint8_t *frame, uint32_t length, bool management, bool to_mcu, 
 	uint16_t limit, msdu_id = (uint16_t)((WF_TOKEN_BASE + slot) | 0x8000u), len = (uint16_t)(length | 0x8000u);
 	const uint32_t count = 32 + length, payload = pa + 64;
 
-	if (length == 0 || 64 + length > WF_SLOT_SIZE) {
+	if (length == 0 || length > WF_SLOT_SIZE - 64 || (wf_kk9 && !(d[1] & (1u << 31)))) {
 		return false;
 	}
 	bzero(head, sizeof(head));
@@ -1544,7 +1560,9 @@ wf_join(const struct hakios_sta_join *what)
 		wf_net.wpa.rsn = wf_net.rsn;
 		wf_net.wpa.rsn_length = wf_net.rsn_length;
 	}
-	hakios_host_keep_add("connsys: step 17 [%u ms]: joining %02x:%02x:%02x:..:%02x on channel %u (%d dBm, %s, rates %#x basic %#x)",
+	if (wf_kk9) {
+		hakios_host_keep_add("KK9 WLAN: joining selected network");
+	} else hakios_host_keep_add("connsys: step 17 [%u ms]: joining %02x:%02x:%02x:..:%02x on channel %u (%d dBm, %s, rates %#x basic %#x)",
 	    wf_ms(), wf_net.bssid[0], wf_net.bssid[1], wf_net.bssid[2], wf_net.bssid[5], wf_net.channel, best->rssi, wf_net.secure ?
 	    "WPA2" : "open", wf_net.operational, wf_net.basic);
 
@@ -1867,9 +1885,81 @@ mtk_wifi_net_early(void)
 {
 	memcpy(wf_link.address, wf_address, sizeof(wf_link.address));
 	wf_net_made = hakios_net_attach(&wf_link);
+	if (wf_kk9) {
+		hakios_host_keep_add("KK9 WLAN: en0 attach %s", wf_net_made ? "succeeded" : "failed");
+		return;
+	}
 	hakios_host_keep_add("connsys: en0 %s (%02x:%02x:%02x:%02x:%02x:%02x)", wf_net_made ? "made for the radio" :
 	    "NOT MADE: it has a link already", wf_address[0], wf_address[1], wf_address[2], wf_address[3], wf_address[4],
 	    wf_address[5]);
+}
+
+/* Only for the MT6789 loader callback while it owns CONN and both full
+ * memory backups. Preserve the four-entry TX15/RX1 command rings. Require
+ * stopped DMA, zero extension registers and idle data rings. Never reset HIF
+ * on running firmware. The caller remains responsible for shutdown. */
+bool mtk_wifi_adopt_mt6789(vm_offset_t csr, vm_offset_t dma, const uint8_t *address);
+bool
+mtk_wifi_adopt_mt6789(vm_offset_t csr, vm_offset_t dma, const uint8_t *address)
+{
+	if (!csr || !dma || !address || wf_up || wf_net_made || wf_csr || wf_dma ||
+	    (address[0] & 1) || !(address[0] | address[1] | address[2] | address[3] | address[4] | address[5])) {
+		return false;
+	}
+	wf_csr = csr;
+	wf_dma = dma;
+	wf_kk9 = true;
+	wf_rxd_size = 20;
+	uint32_t glo = wf_rd(WPDMA_GLO_CFG), ready = wf_rd(SW_SYNC0);
+	uint32_t rx = wf_rd(0x4418), tx = wf_rd(0x43f8);
+	if ((wf_rd(CONN_HIF_ON_LPCTL) & 1) || ready == 0xffffffff || (ready & 6) != 6 ||
+	    (glo & (15u | GLO_BYPASS_DMASHDL_TX3)) || wf_rd(WPDMA_INT_MSK) ||
+	    wf_rd(0x4334) || wf_rd(0x43f0) != 0xbf000200 || wf_rd(0x43f4) != 4 ||
+	    tx != 1 || wf_rd(0x43fc) != tx || wf_rd(0x4410) != 0xbf000100 ||
+	    wf_rd(0x4414) != 4 || rx >= 4 || wf_rd(0x441c) >= 4 ||
+	    wf_rd(0x450c) || wf_rd(0x4510) || wf_rd(0x453c) || wf_rd(0x4584)) goto decline;
+	for (unsigned r = 0; r < 2; r++) {
+		uint32_t at = r ? WPDMA_RX_RING : WPDMA_TX_RING;
+		if (wf_rd(at + 4) || wf_rd(at + 8) || wf_rd(at + 12) ||
+		    wf_rd(r ? WPDMA_RX_RING_EXT : WPDMA_TX_RING_EXT)) goto decline;
+	}
+	for (unsigned s = 0; s < 4; s++) {
+		volatile uint32_t *d = wf_desc(false, WF_RX_EVENT, s);
+		if (d[0] != HAKIOS_WIFI_DMA_PHYS + wf_buf_offset(false, WF_RX_EVENT, s) ||
+		    d[2] || d[3] || !(wf_desc(true, WF_TX_CMD, s)[1] & (1u << 31))) goto decline;
+	}
+	for (unsigned s = 0; s < WF_SLOTS; s++) {
+		volatile uint32_t *t = wf_desc(true, WF_TX_DATA, s), *d = wf_desc(false, WF_RX_DATA, s);
+		t[0] = t[2] = t[3] = d[2] = d[3] = 0;
+		t[1] = 1u << 31;
+		d[0] = HAKIOS_WIFI_DMA_PHYS + wf_buf_offset(false, WF_RX_DATA, s);
+		d[1] = WF_RX_BUF_SIZE << 16;
+	}
+	__asm__ volatile ("dsb sy" ::: "memory");
+	for (unsigned r = 0; r < 2; r++) {
+		uint32_t at = r ? WPDMA_RX_RING : WPDMA_TX_RING;
+		uint32_t base = HAKIOS_WIFI_DMA_PHYS + WF_DESC + (r ? WF_TX_COUNT * 0x200u : 0);
+		uint32_t idx = r ? WF_SLOTS - 1 : 0;
+		wf_wr(at, base);
+		wf_wr(at + 8, idx);
+		wf_wr(at + 4, WF_SLOTS);
+		if (wf_rd(at) != base || wf_rd(at + 8) != idx || wf_rd(at + 4) != WF_SLOTS) goto decline;
+	}
+	wf_tx_cidx[WF_TX_CMD] = tx;
+	wf_rx_cidx[WF_RX_EVENT] = rx;
+	wf_tx_cidx[WF_TX_DATA] = 0;
+	wf_rx_cidx[WF_RX_DATA] = WF_SLOTS - 1;
+	wf_seq = 15;
+	memcpy(wf_address, address, sizeof(wf_address));
+	wf_wr(WPDMA_GLO_CFG, glo | GLO_TX_DMA_EN | GLO_RX_DMA_EN);
+	if ((wf_rd(WPDMA_GLO_CFG) & 0x205) != 5) goto decline;
+	mtk_wifi_net_early();
+	return wf_net_made;
+decline:
+	wf_csr = wf_dma = 0;
+	wf_kk9 = false;
+	wf_rxd_size = 16;
+	return false;
 }
 
 /* After WMT's step 11, on CONNSYS's thread (mtk_connsys.c): the steps from 12 up to `last`. */
@@ -1877,8 +1967,11 @@ void
 mtk_wifi_start(uint32_t last)
 {
 	bool scanned = false;
+	const struct hakios_board *board = hakios_board();
+	if (!wf_kk9 && (!board || !board->soc || strcmp(board->soc, "mt6789") == 0)) return;
 
-	if (last >= 12 && wf_step12() && last >= 13 && wf_step13() && last >= 14) {
+	if (wf_kk9 ? (wf_net_made && last >= 14) :
+	    (last >= 12 && wf_step12() && last >= 13 && wf_step13() && last >= 14)) {
 		lck_mtx_lock(&wf_lock);
 		if (wf_step14() && last >= 15) {
 			scanned = wf_step15();

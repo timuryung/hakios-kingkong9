@@ -21,7 +21,7 @@ This is a **source and development-evidence release**, not a universal flashable
 | Screen sleep | Black screen during sleep and normal wake confirmed |
 | GPU | Native Mali-G57 jobs and Mesa OpenGL triangle readback verified; owner reports smoother interaction |
 | Full graphics compatibility | Partial. Metal is not verified; the latest automated log did not independently identify the CoreAnimation GPU backend |
-| Wi-Fi | Not working in iOS. Separate ROM-DMA bring-up succeeded; main firmware loading is untested on hardware and work is paused |
+| Wi-Fi | Experimental driver bring-up only. The radio scan path detected nearby networks, but the latest on-device test left the Settings switch gray and unavailable. Joining, DHCP and internet access are not working or verified. The installer keeps Wi-Fi disabled. See [development notes](DEVELOPMENT.md#wi-fi-development). |
 | Bluetooth / cellular / camera / speaker audio | Not established for this port |
 | Charging / battery reporting inside iOS | Not established |
 | Android return | Tested timed return and restoration of normal rooted A; B boot hash and shared metadata prefix checked |

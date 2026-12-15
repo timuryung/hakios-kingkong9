@@ -16,7 +16,7 @@ cases=json.loads(subprocess.check_output(cmd+['--list-cases'],timeout=60))
 assert cases and len(cases)==len(set(cases))
 if build.get('wifi_wlan_rom'):
     # Surface new DMA faults first, while still certifying every fresh case.
-    cases.sort(key=lambda name:0 if name=='real-xnu-el1-return' else 1 if name.startswith('wifi-wlan-download-') else 2 if name.startswith('wifi-wlan-rom-') else 3)
+    cases.sort(key=lambda name:0 if name=='real-xnu-el1-return' else 1 if name.startswith('wifi-listen-') else 2 if name.startswith('wifi-cap-') else 3 if name.startswith('wifi-wlan-download-') else 4 if name.startswith('wifi-wlan-rom-') else 5)
 batch=uuid.uuid4().hex;directory=out/'emulator-cases'/batch;directory.mkdir(parents=True)
 def run(name):
     result=subprocess.run(cmd+['--case',name,'--batch-id',batch,'--timeout-factor','2'],capture_output=True,timeout=240)

@@ -162,6 +162,16 @@ def run(name,el=1,corrupt=False,freq=24_000_000,gic_reject=False,bad_framebuffer
                                         download_payload=(OUT/'wifi-wlan-download-payload.bin').read_bytes(),
                                         download_scenario=gpu_job_scenario[14:] if gpu_job_scenario.startswith('wlan-download-') else 'success')
                                     if gpu_job_scenario.startswith('wlan-download-'):init_options['wlan_scenario']='success'
+                                    if report.get('wifi_wlan_capability'):
+                                        from checkpoint_wifi_capability_model import WifiCapabilityModel
+                                        btif_class=WifiCapabilityModel
+                                        if report.get('wifi_wlan_listen'):
+                                            from checkpoint_wifi_listen_model import WifiListenModel
+                                            btif_class=WifiListenModel
+                                            if gpu_job_scenario.startswith('wlan-listen-'):
+                                                init_options.update(wlan_scenario='success',listen_scenario=gpu_job_scenario[12:])
+                                        if gpu_job_scenario.startswith('wlan-cap-'):
+                                            init_options.update(wlan_scenario='success',cap_scenario=gpu_job_scenario[9:])
                     elif report.get('wifi_stp_full'):
                         from checkpoint_wifi_stp_model import WifiStpModel
                         btif_class=WifiStpModel
@@ -499,10 +509,14 @@ def run(name,el=1,corrupt=False,freq=24_000_000,gic_reject=False,bad_framebuffer
             if report.get('gpu_xnu'):assert 'mali: came up to step 6 of 6' in log and gpu_jobs.jobs==(6 if sparse_gpu_selftests else 2)
             if report.get('software_display_budget'):
                 assert len(display_tunable_symbols)==3
-                expected={'__ZL7gFilter':0,'__ZL10gRefreshHz':30,'__ZL8gThreads':1}
+                target_hz=report['software_display_budget']['target_hz']
+                assert type(target_hz) is int and target_hz in (30,60)
+                assert target_hz==30 or report.get('graphics_mode')=='metal-compositor'
+                expected={'__ZL7gFilter':0,'__ZL10gRefreshHz':target_hz,'__ZL8gThreads':1}
                 for symbol,value in expected.items():
                     physical=cfg['XNU_PHYS_BASE']+display_tunable_symbols[symbol]-cfg['XNU_VIRT_BASE']
-                    assert struct.unpack('<I',uc.mem_read(physical,4))[0]==value,symbol
+                    actual=struct.unpack('<I',uc.mem_read(physical,4))[0]
+                    assert actual==value,(symbol,actual,value)
             assert 'loader_return_after expired' in log,'Timed userspace boot did not reach its return timer'
             if keys_model:
                 assert keys_model.transactions>0 and keys_model.transactions==keys_model.clears
@@ -595,12 +609,36 @@ def run(name,el=1,corrupt=False,freq=24_000_000,gic_reject=False,bad_framebuffer
                                     from parse_wifi_wlan_rom import parse as parse_rom
                                     rom=parse_rom(log.encode())
                                     assert rom['complete']==(wlan['ready_for_dma'] and (gpu_job_scenario in
-                                        ('success','mcu-late-ready','btif-clock-on-idle','wlan-already-owned','wlan-rom-cleanup-reset') or gpu_job_scenario.startswith('wlan-download-')))
+                                        ('success','mcu-late-ready','btif-clock-on-idle','wlan-already-owned','wlan-rom-cleanup-reset') or gpu_job_scenario.startswith(('wlan-download-','wlan-cap-','wlan-listen-'))))
                                     if wifi_mcu.ram_writes:assert rom['fields']['memory_restored']==1
                                     if report.get('wifi_wlan_download'):
                                         from parse_wifi_wlan_download import parse as parse_download
                                         download=parse_download(log.encode())
                                         assert download['complete']==(len(wifi_mcu.main_commands)==12 and wifi_mcu.download_scenario=='success')
+                                        if report.get('wifi_wlan_capability'):
+                                            from parse_wifi_wlan_capability import parse as parse_cap
+                                            cap=parse_cap(log.encode())
+                                            assert cap['complete']==(download['complete'] and wifi_mcu.cap_scenario in ('success','async')),cap
+                                            if cap['complete']:
+                                                assert cap['fields']['ignored']==int(wifi_mcu.cap_scenario=='async')
+                                                assert cap['fields']['product']==0x6631
+                                            if report.get('wifi_wlan_listen'):
+                                                from parse_wifi_listen import parse as parse_listen
+                                                received=parse_listen(log.encode())
+                                                case=wifi_mcu.listen_scenario
+                                                assert received['fields'],received
+                                                assert received['scan_complete']==(cap['complete'] and case in ('success','quiet','stale')),received
+                                                assert received['beacon_rx_verified']==(cap['complete'] and case in ('success','stale')),received
+                                                if cap['complete']:
+                                                    want=dict(foreign=1,ring=3,basic=4,activate=5,request=6,oversize=7,deactivate=9)
+                                                    want.update({'irq':1,'mask-drop':1})
+                                                    assert received['fields']['error']==want.get(case,0),received
+                                                    if received.get('guard'):
+                                                        mask=received['guard']['rejected_mask']
+                                                        assert mask=={'foreign':0x80008,'irq':0x2000200,'mask-drop':0x2000000}.get(case,0),received
+                                                        if case in ('success','stale'):assert received['guard']['irq_mask']==[0x20000000,0]
+                                                        if case=='foreign':assert received['guard']['rx0_count']==[8,8]
+                                                    if case=='stale':assert received['fields']['events']==2
     if wifi_supplies:
         wifi_supplies.verify(el==1 and bool(freq))
         if el==1 and freq:
@@ -645,6 +683,8 @@ def run(name,el=1,corrupt=False,freq=24_000_000,gic_reject=False,bad_framebuffer
                     'wifi_wlan_ownership_only':bool(report.get('wifi_wlan_state') and not report.get('wifi_wlan_rom')),
                     'wifi_wlan_rom_query_only':bool(report.get('wifi_wlan_rom') and not report.get('wifi_wlan_download')),
                     'wifi_wlan_download_fixture':bool(report.get('wifi_wlan_download')),
+                    'wifi_capability_fixture':bool(report.get('wifi_wlan_capability')),
+                    'wifi_listen_fixture':bool(report.get('wifi_wlan_listen')),
                     'wifi_wlan_reserved_ram_restored':bool(report.get('wifi_wlan_rom')),
                     'wifi_calibration_extended_checked':bool(report.get('wifi_wmt_extended')),
                     'wifi_wlan_ownership_restored':wifi_mcu.wlan_own==wifi_mcu.wlan_saved_own if report.get('wifi_wlan_state') else None,
@@ -729,6 +769,12 @@ if report.get('wifi_wlan_download'):
     for scenario in ('source-hash','config-reject','tx-timeout','rx-timeout','bad-seq','emi-readback',
                      'start-reject','ready-timeout','already-ready','short-rx'):
         run('wifi-wlan-download-'+scenario,gpu_job_scenario='wlan-download-'+scenario)
+if report.get('wifi_wlan_capability'):
+    for scenario in ('foreign','pause','scheduler','tx','rx','async','stale','bad-tlv','bad-ring'):
+        run('wifi-cap-'+scenario,gpu_job_scenario='wlan-cap-'+scenario)
+if report.get('wifi_wlan_listen'):
+    for scenario in ('foreign','irq','mask-drop','ring','basic','activate','request','oversize','deactivate','quiet','stale'):
+        run('wifi-listen-'+scenario,gpu_job_scenario='wlan-listen-'+scenario)
 if report.get('gpu_jobs'):
     for scenario in ('reset-timeout','core-timeout','as-timeout','job-timeout','second-timeout','mmu-fault','wrong-value'):
         run('gpu-job-'+scenario,gpu_job_scenario=scenario)
