@@ -1,0 +1,78 @@
+{
+  "69bab0797992e789bd2b387ae0f9e3068082353b26fcf393dba4380bbf87ffd9": {
+    "mode": "metal-compositor",
+    "bytes": 6402048,
+    "fnv64": 9644394208427953159,
+    "shader_sha256": "a8dfcfcc59a3202eec8238385fcebd827ad1051d57445b4ab52f57e94eadbcb6",
+    "experimental": true,
+    "native_tested": false
+  },
+  "f930bad2410f215d1eed2a3e843909a77646b8c37a62cf042226b368c44fe481": {
+    "mode": "metal-compositor",
+    "bytes": 6402048,
+    "fnv64": 2223209826401902112,
+    "shader_sha256": "a8dfcfcc59a3202eec8238385fcebd827ad1051d57445b4ab52f57e94eadbcb6",
+    "experimental": true,
+    "native_tested": false
+  },
+  "eea668ad2646af851f1d165aa4ef8345bc43c2f42882b274024f10cb9a80e62d": {
+    "mode": "metal-compositor",
+    "bytes": 6393856,
+    "fnv64": 12318418329157941127,
+    "shader_sha256": "a8dfcfcc59a3202eec8238385fcebd827ad1051d57445b4ab52f57e94eadbcb6",
+    "experimental": true,
+    "native_tested": false
+  },
+  "f0ce680b91b9271307b6b9fa0e8233d5f132118b90fb13e7335918832cc9c6ca": {
+    "mode": "metal-compositor",
+    "bytes": 6393856,
+    "fnv64": 8884660542727459122,
+    "shader_sha256": "a8dfcfcc59a3202eec8238385fcebd827ad1051d57445b4ab52f57e94eadbcb6",
+    "experimental": true,
+    "native_tested": false
+  },
+  "08fb3ef15f2fd8e5afc96620e89e2e925e32b50d0e5fd670de0a15a6e59d9ad0": {
+    "mode": "opengl",
+    "bytes": 5906432,
+    "fnv64": 17806391037037613890
+  },
+  "c8954408883a5d92ecf63d8046982bbdd88fd5bad44b231a60424e053c5484c9": {
+    "mode": "metal-apps",
+    "bytes": 6070272,
+    "fnv64": 7791376739982603897,
+    "experimental": true,
+    "native_tested": false
+  },
+  "9ee4cb97a186964ccc2f6242e04aeeb733fec6994ad5145a7a074e9874792cce": {
+    "mode": "metal-compositor",
+    "bytes": 6393856,
+    "fnv64": 10434262722691030278,
+    "shader_sha256": "a8dfcfcc59a3202eec8238385fcebd827ad1051d57445b4ab52f57e94eadbcb6",
+    "experimental": true,
+    "native_tested": false
+  },
+  "5858d352970f5bc1a35d8ea39eadb58efb0f9ac2a5a418f692cd15d07a777c58": {
+    "mode": "metal-compositor",
+    "bytes": 6385664,
+    "fnv64": 12517785006347876579,
+    "shader_sha256": "a8dfcfcc59a3202eec8238385fcebd827ad1051d57445b4ab52f57e94eadbcb6",
+    "experimental": true,
+    "native_tested": false
+  },
+  "e2669e2ac3179518ea68e0d364f67bd30c3c8414ed4d4c05ea0d1ba90fc02222": {
+    "mode": "metal-compositor",
+    "bytes": 6385664,
+    "fnv64": 288093138604366654,
+    "shader_sha256": "a8dfcfcc59a3202eec8238385fcebd827ad1051d57445b4ab52f57e94eadbcb6",
+    "experimental": true,
+    "native_tested": false
+  },
+  "105ff14b1d1d3017f9b5e33d017b16be7b230e7cf233bf982aaba8d70c778d2f": {
+    "mode": "metal-compositor",
+    "bytes": 6385664,
+    "fnv64": 8252885539495123045,
+    "shader_sha256": "a8dfcfcc59a3202eec8238385fcebd827ad1051d57445b4ab52f57e94eadbcb6",
+    "experimental": true,
+    "native_tested": false
+  }
+}

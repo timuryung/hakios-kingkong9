@@ -157,7 +157,7 @@ def main(argv=None):
     parser.add_argument('--serial')
     parser.add_argument('--adb', default='adb'); parser.add_argument('--fastboot', default='fastboot')
     parser.add_argument('--backup', type=Path, help='Existing private capture; allows host-only preparation')
-    parser.add_argument('--seconds', type=int, choices=(300, 900), default=300)
+    parser.add_argument('--seconds', type=int, choices=(180, 300, 900), default=300)
     parser.add_argument('--components-only', action='store_true')
     parser.add_argument('--offline', action='store_true', help='Require already cached kit and Apple downloads')
     parser.add_argument('--install', action='store_true', help='Authorize staged writes after physical Fastboot confirmation')

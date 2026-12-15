@@ -28,6 +28,7 @@ from bootimg_v4 import parse as boot_parse
 sys.path.insert(0, str(ROOT / 'xnu-kernel-mtk-helio/tools'))
 from devicetree import parse as fdt_parse
 from dt_identity import runtime_hash
+from helper_profiles import qualified as helper_profile, verify as verify_helper
 
 INPUTS = {
     'root.apfs': (4194304, '1d44850f1b99d99bbbd8ab901a3317f1af8ddff619bf6804c75803b3ba44641c'),
@@ -403,7 +404,7 @@ class Installer:
         need(build['required_super_sha256'] == self.plan['prefixes']['installed'], 'Build targets a different shared storage layout')
         need(build['xnu_sha256'] in ('0c911b67b819ab18d5127063e60f9bc602b9532ef2e0a383d3bc09d4f78e670f',
                                    '913adc048c10b6ad64796fcb6cd60e1c8a957ad662ac6f810fbcca1a8767bde3'), 'Unqualified XNU kernel')
-        need(build['timed_runtime_seconds'] in (300, 900) and build['gpu_render_requested'] and
+        need(build['timed_runtime_seconds'] in (180, 300, 900) and build['gpu_render_requested'] and
              build['native_buttons_mode'] == 2 and build['native_ft_touch'], 'Unsupported runtime or input/GPU configuration')
         need(not any(value for key, value in build.items() if key.startswith('wifi_')), 'Wi-Fi experiments are not installable releases')
         for filename, minimum in (('emulator-tests.json', 9), ('full-system-boundary-tests.json', 5), ('ufs-tests.json', 58)):
@@ -449,7 +450,11 @@ class Installer:
         need(('loader_return_after=' + str(build['timed_runtime_seconds'])).encode() in words and b'kk9_wdt_pet=1' in words,
              'Timed return/watchdog missing from actual image')
         carrier = data[48 << 20:(48 << 20) + cfg['PROBE_UFS_BULK_BYTES']]
-        need(sha(carrier) == build['carrier_sha256'] == '08fb3ef15f2fd8e5afc96620e89e2e925e32b50d0e5fd670de0a15a6e59d9ad0', 'Unqualified helper image')
+        need(sha(carrier) == build['carrier_sha256'], 'Helper image hash mismatch')
+        helper_spec = helper_profile(sha(carrier))
+        need(build.get('graphics_mode', 'opengl') == helper_spec['mode'], 'Graphics mode differs from qualified helper')
+        verify_helper(cfg, helper_spec, words, redraw=build.get('redraw_mode', 'partial'),
+                      refresh_hz=build.get('software_display_budget', {}).get('target_hz', 30))
         return build
 
     def attach_build(self, source):
@@ -468,12 +473,18 @@ class Installer:
                                             'runtime_seconds': build['timed_runtime_seconds'], 'fresh_device_boot_tested': False})
         print('Attached validated build to this device plan; no phone commands issued.')
 
-    def boot_ios(self):
+    def boot_ios(self, source=None):
         need(self.journal['phase'] == 'installed-verified' and
              self.journal['boot_test']['prefix_sha256'] == self.plan['prefixes']['installed'], 'Boot-test both Android slots after storage installation first')
-        target = self.folder / 'candidate'; attached = read_json(target / 'attachment.json')
+        target = self.folder / 'candidate' if source is None else source.resolve()
         build = self.validate_build(target)
-        need(attached['plan_sha256'] == self.token and attached['image_sha256'] == build['image_sha256'], 'Candidate binding changed')
+        if source is None:
+            attached = read_json(target / 'attachment.json')
+            need(attached['plan_sha256'] == self.token and attached['image_sha256'] == build['image_sha256'], 'Candidate binding changed')
+        else:
+            # A repeat trial may use a newly built, fully validated image without
+            # replacing the installed plan's original candidate/recovery evidence.
+            need(build.get('plan_sha256') == self.token, 'Trial build belongs to another plan')
         self.health('installed')
         offset, count = self.plan['bundle_offset'] // 4096, self.plan['bundle_bytes'] // 4096
         actual = self.device.shell(f'set -o pipefail; dd if=/dev/block/by-name/super bs=4096 skip={offset} count={count} 2>/dev/null | sha256sum', root=True, timeout=1800).decode().split()[0]
@@ -535,13 +546,15 @@ def main(argv=None):
         if command == 'build-image':
             for option in ('kernel', 'helper', 'system-apfs', 'out'):
                 p.add_argument('--' + option, type=Path, required=True)
-            p.add_argument('--seconds', type=int, choices=(300, 900), default=300)
+            p.add_argument('--seconds', type=int, choices=(180, 300, 900), default=300)
         elif command == 'attach-build':
             p.add_argument('--build', type=Path, required=True)
         elif command != 'inspect':
             p.add_argument('--adb', default='adb'); p.add_argument('--serial', required=True)
             p.add_argument('--fastboot', default='fastboot'); p.add_argument('--fastboot-serial', required=True)
             p.add_argument('--apply-plan', required=True, help='Exact SHA-256 printed by plan/inspect')
+            if command == 'boot-ios':
+                p.add_argument('--build', type=Path, help='Use a newly validated build for this same installed plan; retain the original candidate')
     args = parser.parse_args(argv)
     try:
         need(__debug__, 'Run without Python -O; imported boot tools use assertions')
@@ -568,7 +581,10 @@ def main(argv=None):
             install.fastboot, install.boot_serial = args.fastboot, args.fastboot_serial
             need(args.serial == install.plan['serial'], 'Plan belongs to another phone')
             need(args.fastboot_serial == args.serial, 'This V33 preview requires matching ADB/Fastboot serials; do not guess an identity mapping')
-            getattr(install, args.command.replace('-', '_') if args.command != 'prepare-fallback' else 'repair_fallback')()
+            if args.command == 'boot-ios':
+                install.boot_ios(args.build)
+            else:
+                getattr(install, args.command.replace('-', '_') if args.command != 'prepare-fallback' else 'repair_fallback')()
             print('Completed stage:', install.journal['phase'])
         return 0
     except (ValueError, OSError, KeyError, TypeError, AssertionError, ImportError, struct.error, subprocess.SubprocessError) as exc:

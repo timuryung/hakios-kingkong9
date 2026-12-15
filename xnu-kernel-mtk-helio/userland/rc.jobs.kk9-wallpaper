@@ -1,0 +1,9 @@
+/hakios/bin/hello_dyn Native wallpaper render and Metal UI
+sleep 35
+/hakios/bin/render-ca-wallpaper /Library/Wallpaper/Collections/iOS_16~iphone.wallpaperCollection/Wallpapers/7400.WWDC_2022-375w-812h@3x~iphone.wallpaper /tmp/hakios-wallpaper.jpg 750 1624 0.82
+/hakios/bin/rwtouch notify com.hakios.wallpaper_apply
+sleep 15
+/hakios/bin/rwtouch notify com.hakios.wallpaper_layers
+sleep 35
+/hakios/bin/rwtouch notify com.hakios.wallpaper_layers
+/hakios/bin/rwtouch notify com.hakios.statusbar_layers

@@ -523,6 +523,8 @@ static void android(void)
 	    (header[5] + 7) & ~7ULL, (uint64_t)_start, (uint64_t)_start + header[6]);
 }
 
+#include "checkpoint_graphics_log.h"
+
 void probe_returned(uint64_t log, uint64_t length, uint64_t reason, uint64_t code,
     uint64_t elr, uint64_t far) __attribute__((noreturn));
 #if defined(PROBE_FB_BASE)
@@ -564,6 +566,13 @@ void probe_returned(uint64_t log, uint64_t length, uint64_t reason, uint64_t cod
 	if (log >= XNU_PHYS_BASE && log < XNU_PHYS_BASE + XNU_MEMORY_SIZE &&
 	    length <= XNU_PHYS_BASE + XNU_MEMORY_SIZE - log && length <= 0x180000) {
 		const volatile char *p = (const volatile char *)log;
+		uint64_t diagnostic_room = log_at + 2048 < PROBE_CONSOLE_SIZE - 12
+		    ? PROBE_CONSOLE_SIZE - 12 - log_at - 2048 : 0;
+		if (length > diagnostic_room && diagnostic_room > 32768) {
+			puts("\n--- selected graphics diagnostics ---\n");
+			probe_graphics_log(p, length, 16384);
+			puts("--- selected graphics diagnostics end ---\n");
+		}
 		puts("XNU log follows:\n");
 		/* Keep the end (including return guards) and room for console/Android
 		 * restoration markers when the thumbnail and kernel log exceed pstore. */

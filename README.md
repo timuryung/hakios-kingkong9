@@ -20,13 +20,14 @@ This is a **source and development-evidence release**, not a universal flashable
 | Power / volume buttons | Lock/wake and volume controls confirmed by the owner |
 | Screen sleep | Black screen during sleep and normal wake confirmed |
 | GPU | Native Mali-G57 jobs and Mesa OpenGL triangle readback verified; owner reports smoother interaction |
-| Full graphics compatibility | Partial. Metal is not verified; the latest automated log did not independently identify the CoreAnimation GPU backend |
+| Experimental Metal | The Mali-G57 compositor and selected texture and buffer operations passed [on-device tests](METAL-STATUS.md). Full Metal and MPS support remains incomplete. |
+| Wallpaper and wake | In the experimental Metal build, the original static wallpaper appeared and the interface stayed responsive after two lock/wake cycles. |
 | Wi-Fi | Not working in iOS. Separate ROM-DMA bring-up succeeded; main firmware loading is untested on hardware and work is paused |
 | Bluetooth / cellular / camera / speaker audio | Not established for this port |
 | Charging / battery reporting inside iOS | Not established |
 | Android return | Tested timed return and restoration of normal rooted A; B boot hash and shared metadata prefix checked |
 
-The reference interactive build is `checkpoint-54-avb-ufs-system-gpu-v9`, with a 300-second XNU runtime setting. It is experimental, and sustained reliability is not established. Display submission samples are not a controlled FPS benchmark.
+The public installer still uses the OpenGL helper. This branch adds the [experimental Metal source and test results](METAL-STATUS.md). The private helper, Apple shader binaries and phone-specific boot images are excluded. The reference interactive build is `checkpoint-54-avb-ufs-system-gpu-v9`, with a 300-second XNU runtime setting.
 
 ## Source layout
 

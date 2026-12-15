@@ -4,7 +4,7 @@ param(
     [string]$Work = (Join-Path $env:USERPROFILE 'HakiOS-KingKong9-private'),
     [string]$Adb = 'adb',
     [string]$Fastboot = 'fastboot',
-    [ValidateSet(300, 900)][int]$Seconds = 300,
+    [ValidateSet(180, 300, 900)][int]$Seconds = 300,
     [switch]$ComponentsOnly,
     [switch]$Offline,
     [switch]$Install

@@ -52,6 +52,7 @@
 #include <sys/sysctl.h>
 #include <sys/ucontext.h>
 #include <unistd.h>
+#include "status_gradient.h"
 
 /* where what is said goes: the standard error, which is the console's for SpringBoard (an application's is nowhere) */
 static int say_fd = 2;
@@ -874,6 +875,107 @@ layers(void)
  */
 static void keep_line(const char *format, ...) __printflike(1, 2);
 
+/* The observed home-screen legibility gradient is black with varying alpha.
+ * For this restricted case darken-source-over equals ordinary source-over:
+ * C_out = (1 - alpha_source) * C_destination. The observed Metal run paints
+ * this layer opaque white with the special filter. Preserve all stops, alpha,
+ * geometry and status items; remove only the redundant special blend. */
+static void (*original_status_layout)(id, SEL);
+static size_t (*status_color_count)(const void *);
+static const double *(*status_color_components)(const void *);
+static const void *(*status_color_space)(const void *);
+static int (*status_color_model)(const void *);
+
+static void
+status_legibility_layout(id self, SEL selector)
+{
+	original_status_layout(self, selector);
+	id children = SEND(id, SEND(id, self, "layer"), "sublayers");
+	for (long i = 0; children && i < SEND(long, children, "count"); ++i) {
+		id layer = SEND1(id, children, "objectAtIndex:", long, i);
+		if (strcmp(object_getClassName(layer), "CAGradientLayer") != 0) continue;
+		id filter = SEND(id, layer, "compositingFilter");
+		if (!filter || !class_respondsToSelector(object_getClass(filter), sel_registerName("type")) ||
+		    strcmp(text_of(SEND(id, filter, "type")), "darkenSourceOver") != 0) continue;
+		id colors = SEND(id, layer, "colors");
+		long count = colors ? SEND(long, colors, "count") : 0;
+		bool black = count > 0 && count <= 64;
+		for (long k = 0; black && k < count; ++k) {
+			const void *color = (const void *)SEND1(id, colors, "objectAtIndex:", long, k);
+			const void *space = color ? status_color_space(color) : NULL;
+			black = space && status_gradient_black(status_color_model(space), status_color_count(color),
+			    status_color_components(color));
+		}
+		if (black) {
+			SEND1(void, layer, "setCompositingFilter:", id, nil);
+			static unsigned changed;
+			if (changed++ == 0)
+				keep_line("statusdiag: black legibility gradient uses equivalent source-over (%ld stops)", count);
+		}
+	}
+}
+
+static void
+status_legibility_blend(void)
+{
+	char args[1024] = "";
+	size_t size = sizeof(args) - 1;
+	if (sysctlbyname("kern.bootargs", args, &size, NULL, 0) != 0) return;
+	const char *at = strstr(args, "camtl=1");
+	if (!at || (at != args && at[-1] != ' ') || (at[7] != '\0' && at[7] != ' ')) return;
+	Class cls = objc_getClass("SBFStatusBarLegibilityView");
+	SEL selector = sel_registerName("layoutSubviews");
+	Method method = cls ? class_getInstanceMethod(cls, selector) : NULL;
+	status_color_count = dlsym(RTLD_DEFAULT, "CGColorGetNumberOfComponents");
+	status_color_components = dlsym(RTLD_DEFAULT, "CGColorGetComponents");
+	status_color_space = dlsym(RTLD_DEFAULT, "CGColorGetColorSpace");
+	status_color_model = dlsym(RTLD_DEFAULT, "CGColorSpaceGetModel");
+	if (!method || !status_color_count || !status_color_components || !status_color_space || !status_color_model) {
+		keep_line("statusdiag: legibility blend hook unavailable; unchanged");
+		return;
+	}
+	original_status_layout = (void (*)(id, SEL))method_getImplementation(method);
+	/* Replace on this class only, even if layoutSubviews was inherited. */
+	class_replaceMethod(cls, selector, (IMP)status_legibility_layout, method_getTypeEncoding(method));
+	keep_line("statusdiag: scoped black-gradient blend hook installed");
+}
+
+/* Read-only status-bar layer inspection, requested explicitly by a diagnostic job. */
+static void
+statusbar_views(id view, unsigned depth, unsigned *visited)
+{
+	if (view == nil || depth > 16 || ++*visited > 512) return;
+	const char *name = object_getClassName(view);
+	if (strstr(name, "StatusBar") != NULL) {
+		say("statusdiag: view %s hidden %d alpha %g\n", name,
+		    SEND(BOOL, view, "isHidden"), SEND(double, view, "alpha"));
+		layer_line(SEND(id, view, "layer"), "STATUS ", 1);
+		return;
+	}
+	id children = SEND(id, view, "subviews");
+	for (long i = 0; children != nil && i < SEND(long, children, "count") && *visited < 512; ++i)
+		statusbar_views(SEND1(id, children, "objectAtIndex:", long, i), depth + 1, visited);
+}
+
+static void
+statusbar_layers(void)
+{
+	Class cls = objc_getClass("UIWindow");
+	SEL selector = sel_registerName("allWindowsIncludingInternalWindows:onlyVisibleWindows:");
+	id windows = cls && class_getClassMethod(cls, selector)
+	    ? ((id (*)(Class, SEL, BOOL, BOOL))objc_msgSend)(cls, selector, YES, YES) : nil;
+	unsigned total = 0;
+	say("statusdiag: begin\n");
+	for (long i = 0; windows != nil && i < SEND(long, windows, "count"); ++i) {
+		id w = SEND1(id, windows, "objectAtIndex:", long, i);
+		unsigned visited = 0;
+		say("statusdiag: window %s level %g\n", object_getClassName(w), SEND(double, w, "windowLevel"));
+		statusbar_views(w, 0, &visited);
+		total += visited;
+	}
+	say("statusdiag: end (%u views inspected)\n", total);
+}
+
 static Class (*original_provider_for_screen)(id self, SEL selector, id screen, id info);
 
 static Class
@@ -925,6 +1027,16 @@ status_bar_provider(void)
  * Boot-arg sb_wallpaper=0: not at all.
  */
 #define HAKIOS_WALLPAPER "/hakios/share/wallpaper.jpg"
+/* Optional native renderer output, in the port's volatile filesystem. */
+#define HAKIOS_RUNTIME_WALLPAPER "/tmp/hakios-wallpaper.jpg"
+static int wallpaper_enabled;
+static void (*original_wallpaper_layout)(id, SEL);
+
+static const char *
+wallpaper_path(void)
+{
+	return access(HAKIOS_WALLPAPER, R_OK) == 0 ? HAKIOS_WALLPAPER : HAKIOS_RUNTIME_WALLPAPER;
+}
 
 static void
 keep_line(const char *format, ...)
@@ -936,6 +1048,62 @@ keep_line(const char *format, ...)
 	vsnprintf(line + 1, sizeof(line) - 1, format, ap);
 	va_end(ap);
 	sysctlbyname("kern.hakios.say", NULL, NULL, line, strlen(line));
+}
+
+/* The static JPEG covers this wallpaper-only window completely. Keep its old
+ * poster subtree out of the compositor, including after a wake-time layout.
+ * Never do this to the home-screen window, whose other layers contain icons. */
+static void
+wallpaper_keep_static(id window)
+{
+	id root = SEND(id, window, "layer"), children = SEND(id, root, "sublayers");
+	long count = children ? SEND(long, children, "count") : 0;
+	if (count <= 0 || count > 64) return;
+	id replacement = nil;
+	for (long i = 0; i < count; ++i) {
+		id layer = SEND1(id, children, "objectAtIndex:", long, i);
+		id name = SEND(id, layer, "name");
+		if (name && CFEqual((CFTypeRef)name, CFSTR("HakiOSStaticWallpaper"))) replacement = layer;
+	}
+	if (!replacement || !SEND(id, replacement, "contents")) return;
+	Class transaction = objc_getClass("CATransaction");
+	SEND(void, transaction, "begin");
+	SEND1(void, transaction, "setDisableActions:", BOOL, YES);
+	struct { double x, y, w, h; } bounds = ((typeof(bounds) (*)(id, SEL))objc_msgSend)(root, sel_registerName("bounds"));
+	typeof(bounds) frame = ((typeof(bounds) (*)(id, SEL))objc_msgSend)(replacement, sel_registerName("frame"));
+	if (memcmp(&bounds, &frame, sizeof(bounds)) != 0)
+		((void (*)(id, SEL, typeof(bounds)))objc_msgSend)(replacement, sel_registerName("setFrame:"), bounds);
+	if (!SEND(BOOL, replacement, "isOpaque")) SEND1(void, replacement, "setOpaque:", BOOL, YES);
+	unsigned hidden = 0;
+	for (long i = 0; i < count; ++i) {
+		id layer = SEND1(id, children, "objectAtIndex:", long, i);
+		if (layer != replacement && !SEND(BOOL, layer, "isHidden")) {
+			SEND1(void, layer, "setHidden:", BOOL, YES);
+			hidden++;
+		}
+	}
+	SEND(void, transaction, "commit");
+	if (hidden) keep_line("statusdiag: wallpaper: hid %u covered poster layers", hidden);
+}
+
+static void
+wallpaper_layout(id self, SEL selector)
+{
+	original_wallpaper_layout(self, selector);
+	wallpaper_keep_static(self);
+}
+
+static void
+wallpaper_layout_hook(void)
+{
+	if (original_wallpaper_layout) return;
+	Class cls = objc_getClass("_SBWallpaperSecureWindow");
+	SEL selector = sel_registerName("layoutSubviews");
+	Method method = cls ? class_getInstanceMethod(cls, selector) : NULL;
+	if (!method) { keep_line("statusdiag: wallpaper: scoped layout hook unavailable"); return; }
+	original_wallpaper_layout = (void (*)(id, SEL))method_getImplementation(method);
+	class_replaceMethod(cls, selector, (IMP)wallpaper_layout, method_getTypeEncoding(method));
+	keep_line("statusdiag: wallpaper: scoped static-background layout hook installed");
 }
 
 static void
@@ -954,14 +1122,16 @@ put_wallpaper(int attempt)
 		return;
 	}
 	if (image == NULL) {
-		id path = (id)CFStringCreateWithCString(NULL, HAKIOS_WALLPAPER, kCFStringEncodingUTF8);
+		const char *filename = wallpaper_path();
+		id path = (id)CFStringCreateWithCString(NULL, filename, kCFStringEncodingUTF8);
 
 		image = SEND1(id, objc_getClass("UIImage"), "imageWithContentsOfFile:", id, path);
+		CFRelease((CFTypeRef)path);
 		if (image != NULL) {
 			SEND(id, image, "retain");
 		}
 		if (image == NULL) {
-			keep_line("hakios: wallpaper: %s does not load", HAKIOS_WALLPAPER);
+			keep_line("statusdiag: wallpaper: %s does not load", filename);
 			done = 1;
 			return;
 		}
@@ -987,8 +1157,12 @@ put_wallpaper(int attempt)
 			((void (*)(id, SEL, typeof(bounds)))objc_msgSend)(layer, sel_registerName("setFrame:"), bounds);
 			SEND1(void, layer, "setContents:", id, cg);
 			SEND1(void, layer, "setContentsGravity:", id, (id)CFSTR("resizeAspectFill"));
+			SEND1(void, layer, "setName:", id, (id)CFSTR("HakiOSStaticWallpaper"));
+			SEND1(void, layer, "setOpaque:", BOOL, YES);
 			SEND1(void, root, "addSublayer:", id, layer);
-			keep_line("hakios: wallpaper: on top in window %s, level %g, %s, alpha %g, %ld layers under it, %gx%g", name,
+			wallpaper_layout_hook();
+			wallpaper_keep_static(w);
+			keep_line("statusdiag: wallpaper: on top in window %s, level %g, %s, alpha %g, %ld layers under it, %gx%g", name,
 			    SEND(double, w, "windowLevel"), SEND(BOOL, w, "isHidden") ? "HIDDEN" : "shown", SEND(double, w, "alpha"),
 			    sublayers ? SEND(long, sublayers, "count") : 0L, bounds.w, bounds.h);
 			put++;
@@ -1008,7 +1182,7 @@ put_wallpaper(int attempt)
 			SEND1(void, layer, "setContentsGravity:", id, (id)CFSTR("resizeAspectFill"));
 			SEND1(void, layer, "setZPosition:", double, -1000.0);
 			((void (*)(id, SEL, id, unsigned))objc_msgSend)(root, sel_registerName("insertSublayer:atIndex:"), layer, 0);
-			keep_line("hakios: wallpaper: no wallpaper window; under window %s, %gx%g", name, bounds.w, bounds.h);
+			keep_line("statusdiag: wallpaper: no wallpaper window; under window %s, %gx%g", name, bounds.w, bounds.h);
 			put++;
 		}
 	}
@@ -1736,9 +1910,11 @@ hakios_springboard_init(void)
 		    (arg != args && arg[-1] != ' ')) {
 			status_bar_provider();
 		}
+		status_legibility_blend();
 		if (sysctlbyname("kern.bootargs", args, &size, NULL, 0) != 0 || (arg = strstr(args, "sb_wallpaper=0")) == NULL ||
 		    (arg != args && arg[-1] != ' ')) {
-			if (access(HAKIOS_WALLPAPER, R_OK) == 0) {
+			wallpaper_enabled = 1;
+			if (access(wallpaper_path(), R_OK) == 0) {
 				dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 15 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
 					put_wallpaper(0);
 				});
@@ -1771,14 +1947,22 @@ hakios_springboard_init(void)
 	notify_register_dispatch("com.hakios.unlock", &token, dispatch_get_main_queue(), ^(__unused int t) {
 		unlock();
 	});
+	notify_register_dispatch("com.hakios.statusbar_layers", &token, dispatch_get_main_queue(), ^(__unused int t) {
+		statusbar_layers();
+	});
+	notify_register_dispatch("com.hakios.wallpaper_apply", &token, dispatch_get_main_queue(), ^(__unused int t) {
+		if (wallpaper_enabled && access(wallpaper_path(), R_OK) == 0) put_wallpaper(0);
+	});
 	notify_register_dispatch("com.hakios.layers", &token, dispatch_get_main_queue(), ^(__unused int t) {
 		layers();
 	});
-	/* the same of the wallpaper's windows alone, kept to the end of the log (the black behind the icons, 27 October) */
+	/* Wallpaper windows only; the loader selects these originals without repeated kept lines. */
 	notify_register_dispatch("com.hakios.wallpaper_layers", &token, dispatch_get_main_queue(), ^(__unused int t) {
-		layers_wallpaper_only = say_kept = 1;
+		say("statusdiag: wallpaper layers begin\n");
+		layers_wallpaper_only = 1;
 		layers();
-		layers_wallpaper_only = say_kept = 0;
+		layers_wallpaper_only = 0;
+		say("statusdiag: wallpaper layers end\n");
 	});
 	notify_register_dispatch("com.hakios.switcher", &token, dispatch_get_main_queue(), ^(__unused int t) {
 		switcher();

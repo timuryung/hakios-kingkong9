@@ -46,7 +46,13 @@ $work = 'D:\KingKong9-private\install-01'
 if ($LASTEXITCODE -ne 0) { throw 'Build/test failed; preserve output and stop.' }
 ```
 
-Use `--seconds 900` for a 15-minute return setting. The default is five minutes. There is no unlimited option. Outputs must be new private directories outside the repository; an existing candidate is not replaced. To build without attachment, use `tools/build_device.py` with the same arguments. Its optional `--attach` requests attachment after all tests pass.
+Use `--seconds 180` for a three-minute return setting, or `--seconds 900` for 15 minutes. The default is five minutes. There is no unlimited option. Outputs must be new private directories outside the repository; an existing candidate is not replaced. To build without attachment, use `tools/build_device.py` with the same arguments. Its optional `--attach` requests attachment after all tests pass.
+
+For an already installed and verified plan, `install_port.py boot-ios --build <new-build-directory>` tests a separately validated image tied to that same plan. Supply the usual work directory, device arguments and plan hash. It retains the original candidate and uses the saved normal Android A for recovery. This command does not install a new system bundle. Experimental helper variants are accepted only by their pinned content hash; enabling a Metal driver or compositor profile does not establish Metal compatibility or successful native rendering.
+
+For developer comparisons, `build_device.py --full-frame` disables CoreAnimation dirty-region rendering and records that choice in the validated image. It requires a qualified experimental Metal compositor helper and is rejected with the normal OpenGL helper. The default remains partial redraw; this option is a diagnostic, not a Metal compatibility claim.
+
+`build_device.py --refresh-hz 60` requests experimental 60 Hz compositor pacing; the default remains 30. This requires a Metal compositor helper. The installer binds the reported rate to the actual boot argument, and emulator checks read the resulting kernel tunable. It changes neither panel registers nor the recovery deadline and does not guarantee 60 displayed frames per second. Native frame timings and visual testing are still required.
 
 The command:
 

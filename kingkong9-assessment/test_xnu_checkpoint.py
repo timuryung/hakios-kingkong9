@@ -499,10 +499,14 @@ def run(name,el=1,corrupt=False,freq=24_000_000,gic_reject=False,bad_framebuffer
             if report.get('gpu_xnu'):assert 'mali: came up to step 6 of 6' in log and gpu_jobs.jobs==(6 if sparse_gpu_selftests else 2)
             if report.get('software_display_budget'):
                 assert len(display_tunable_symbols)==3
-                expected={'__ZL7gFilter':0,'__ZL10gRefreshHz':30,'__ZL8gThreads':1}
+                target_hz=report['software_display_budget']['target_hz']
+                assert type(target_hz) is int and target_hz in (30,60)
+                assert target_hz==30 or report.get('graphics_mode')=='metal-compositor'
+                expected={'__ZL7gFilter':0,'__ZL10gRefreshHz':target_hz,'__ZL8gThreads':1}
                 for symbol,value in expected.items():
                     physical=cfg['XNU_PHYS_BASE']+display_tunable_symbols[symbol]-cfg['XNU_VIRT_BASE']
-                    assert struct.unpack('<I',uc.mem_read(physical,4))[0]==value,symbol
+                    actual=struct.unpack('<I',uc.mem_read(physical,4))[0]
+                    assert actual==value,(symbol,actual,value)
             assert 'loader_return_after expired' in log,'Timed userspace boot did not reach its return timer'
             if keys_model:
                 assert keys_model.transactions>0 and keys_model.transactions==keys_model.clears

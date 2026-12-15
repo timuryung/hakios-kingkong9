@@ -28,6 +28,7 @@ from devicetree import parse as fdt_parse
 from checkpoint_device_tree import build as build_tree
 from builder_context import compile_probe
 from dt_identity import hardware_hash
+from helper_profiles import qualified as helper_profile, configure as configure_helper
 
 IMAGE_CASES = {'real-xnu-el1-return', 'corrupt-apfs-load-declines-xnu', 'failed-hs-change-declines-xnu',
                'corrupt-system-load-declines-xnu', 'el2-declines-xnu', 'corrupt-return-slot-declines-xnu',
@@ -136,7 +137,7 @@ def target_config(plan, backup, profile):
     return cfg
 
 
-def flatten(kernel, profile, cfg, nodes, mac, seconds):
+def flatten(kernel, profile, cfg, nodes, mac, seconds, *, metal=False, compositor=False, full_frame=False, refresh_hz=30):
     need(sha(kernel) in (profile['xnu_sha256'], profile.get('public_kernel_sha256')), 'Unqualified XNU kernel')
     # These segment locations and symbols belong to the hash-pinned Mach-O input.
     lo = min(s[1] for s in profile['flat_segments'])
@@ -165,16 +166,21 @@ def flatten(kernel, profile, cfg, nodes, mac, seconds):
     struct.pack_into('<QI', flat, ba + 96, dt_va, len(dt))
     struct.pack_into('<6Q', flat, ba + 40, cfg['PROBE_FB_BASE'] | 1, 1, cfg['PROBE_FB_PITCH'],
                      cfg['PROBE_FB_WIDTH'], cfg['PROBE_XNU_FB_HEIGHT'], 32)
-    need(seconds in (300, 900), 'Only 5- and 15-minute trials are supported')
+    need(seconds in (180, 300, 900), 'Only 3-, 5- and 15-minute trials are supported')
+    need(not compositor or metal, 'Metal compositor requires the Metal driver')
+    need(not full_frame or compositor, 'Full-frame redraw requires the Metal compositor')
+    need(type(refresh_hz) is int and refresh_hz in (30, 60) and (refresh_hz == 30 or compositor),
+         '60 Hz pacing requires the experimental Metal compositor')
     command = (f'cpus=1 debug=0x8 -enable_kprintf_spam serial=0 rd=md0 loader_return_after={seconds}'
                ' kk9_wdt_pet=1 kk9_keys=2 kk9_ft_probe=2 kk9_ft_trace=1'
-               ' fb_hz=30 fb_threads=1 fb_filter=0 kk9_mali=1 gl=1').encode() + b'\0'
+               f' fb_hz={refresh_hz} fb_threads=1 fb_filter=0 kk9_mali=1 gl=1' + (' metal=1' if metal else '')
+               + (' camtl=1' if compositor else '') + (' ca_dirty=0' if full_frame else '')).encode() + b'\0'
     need(len(command) <= 608, 'Boot command too long')
     flat[ba + 108:ba + 108 + len(command)] = command
     return flat, dt, report
 
 
-def build(install, kernel_path, helper_path, system_path, output, seconds):
+def build(install, kernel_path, helper_path, system_path, output, seconds, *, full_frame=False, refresh_hz=30):
     need(__debug__, 'Run without Python -O')
     need(os.name == 'nt', 'This preview requires Windows and WSL Ubuntu; see BUILDER.md')
     import unicorn  # Fail before creating an output if dependencies are missing.
@@ -186,7 +192,9 @@ def build(install, kernel_path, helper_path, system_path, output, seconds):
     cfg = target_config(install.plan, backup, profile)
     kernel, helper = kernel_path.read_bytes(), helper_path.read_bytes()
     need(sha(kernel) in (profile['xnu_sha256'], profile.get('public_kernel_sha256')), 'Unqualified XNU kernel')
-    need(sha(helper) == profile['carrier_sha256'] and len(helper) == cfg['PROBE_UFS_BULK_BYTES'], 'Unqualified helper image')
+    helper_spec = helper_profile(sha(helper))
+    need(len(helper) == helper_spec['bytes'] and fnv(helper) == helper_spec['fnv64'], 'Helper size/checksum mismatch')
+    configure_helper(cfg, helper_spec)
     need(system_path.stat().st_size == INPUTS['system.apfs'][0] and digest_file(system_path) == INPUTS['system.apfs'][1], 'Unqualified system image')
     need(digest_file(install.folder / 'darwin-system.bundle') == install.plan['bundle_sha256'], 'Planned system bundle changed')
     verify_bundle(install.folder / 'darwin-system.bundle', install.plan['bundle_manifest'])
@@ -207,11 +215,13 @@ def build(install, kernel_path, helper_path, system_path, output, seconds):
              props.get('compatible') == b'mediatek,pstore\0'
              for a, n in struct.iter_unpack('>QQ', props.get('reg', b''))), 'Console outside captured pstore reservation')
     mac = identity(backup)
-    flat, dt, dt_report = flatten(kernel, profile, cfg, nodes, mac, seconds)
+    flat, dt, dt_report = flatten(kernel, profile, cfg, nodes, mac, seconds,
+        metal=helper_spec['mode'] != 'opengl', compositor=helper_spec['mode'] == 'metal-compositor',
+        full_frame=full_frame, refresh_hz=refresh_hz)
     out = new_output(output)
     need(shutil.disk_usage(out).free > 1 << 30, 'Need at least 1 GiB free for builds and tests')
     source = out / 'loader-source'; source.mkdir()
-    names = ['xnu_probe.c', 'xnu_probe_start.S', 'entry_probe_chain.S', 'link.ld', 'checkpoint_console.h',
+    names = ['xnu_probe.c', 'xnu_probe_start.S', 'entry_probe_chain.S', 'link.ld', 'checkpoint_console.h', 'checkpoint_graphics_log.h',
              'ufs_cold_readonly.h', 'kingkong9_gpu_jobs.h', 'kingkong9_gpu_power.h', 'kingkong9_gpu_pmic.h']
     source_hashes = {}
     for name in names:
@@ -260,7 +270,8 @@ def build(install, kernel_path, helper_path, system_path, output, seconds):
     report = dict(checkpoint=54, config=cfg, image_sha256=sha(image), image_bytes=len(image),
         xnu_sha256=sha(kernel), kernel_symbols=profile['kernel_symbols'], flat_segments=profile['flat_segments'],
         loader_base=profile['loader_base'], loaded_reservation_bytes=span, payload_offset=payload_offset,
-        required_super_sha256=install.plan['prefixes']['installed'], carrier_sha256=profile['carrier_sha256'],
+        required_super_sha256=install.plan['prefixes']['installed'], carrier_sha256=sha(helper), graphics_mode=helper_spec['mode'],
+        redraw_mode='full-frame' if full_frame else 'partial',
         ufs_driver_source_sha256=source_hashes['ufs_cold_readonly.h'], ramdisk_preserved=True, android_kernel_preserved=True,
         memory_ranges_checked=True, ufs_apfs_root=True, ufs_system_root=True, ufs_cold_gpt_read=True,
         gpu_power_cycle=True, gpu_xnu=True, gpu_render_requested=True, native_buttons_mode=2,
@@ -269,7 +280,7 @@ def build(install, kernel_path, helper_path, system_path, output, seconds):
         full_partition_image_with_consistent_unsigned_avb=True, device_boot_tested=False,
         device_commands_executed=False, plan_sha256=install.token, loader_source_sha256=source_hashes,
         profile_sha256=digest_file(PROFILE / 'profile.json'), offline_fixture=bool(install.plan.get('offline_fixture')),
-        software_display_budget={'target_hz': 30, 'threads': 1, 'bilinear_filter': False, 'panel_register_changes': False})
+        software_display_budget={'target_hz': refresh_hz, 'threads': 1, 'bilinear_filter': False, 'panel_register_changes': False})
     durable(out / 'build-verification.json', report)
     durable(out / 'identity-provenance.json', {'device_serial': install.plan['serial'], 'wifi_mac': mac.hex(':'),
         'source': 'Target backup: Android /sys/class/net/wlan0/address', 'backup_manifest_sha256': digest_file(backup / 'backup-manifest.json')})
@@ -299,7 +310,10 @@ def main(argv=None):
     parser.add_argument('--helper', type=Path, required=True)
     parser.add_argument('--system-apfs', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
-    parser.add_argument('--seconds', type=int, choices=(300, 900), default=300)
+    parser.add_argument('--seconds', type=int, choices=(180, 300, 900), default=300)
+    parser.add_argument('--full-frame', action='store_true', help='Experimental Metal compositor: redraw whole frames')
+    parser.add_argument('--refresh-hz', type=int, choices=(30, 60), default=30,
+                        help='Frame pacing target; 60 is experimental and requires the Metal compositor')
     parser.add_argument('--attach', action='store_true', help='Attach only after all fresh suites pass; no flashing')
     args = parser.parse_args(argv)
     try:
@@ -307,7 +321,8 @@ def main(argv=None):
             install = Installer(args.work.resolve())
             need(install.journal['phase'] in ('planned', 'fallback-verified', 'installed-verified'), 'Finish interrupted installation/recovery first')
             need(not args.attach or not (install.folder / 'candidate').exists(), 'A candidate is already attached')
-            out = build(install, args.kernel.resolve(), args.helper.resolve(), args.system_apfs.resolve(), args.out, args.seconds)
+            out = build(install, args.kernel.resolve(), args.helper.resolve(), args.system_apfs.resolve(), args.out, args.seconds,
+                        full_frame=args.full_frame, refresh_hz=args.refresh_hz)
             if args.attach: install.attach_build(out)
         return 0
     except (ValueError, OSError, KeyError, TypeError, AssertionError, ImportError, struct.error, subprocess.SubprocessError) as exc:

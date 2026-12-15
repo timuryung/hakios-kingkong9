@@ -212,6 +212,34 @@ class WorkflowTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'No journaled'):
             self.engine.rollback()
 
+    def test_repeat_trial_rejects_other_plan_before_any_phone_operation(self):
+        self.engine.journal.update(phase='installed-verified', boot_test={'prefix_sha256': 'c' * 64})
+        with patch.object(self.engine, 'validate_build', return_value={'plan_sha256': 'wrong'}), \
+             patch.object(self.engine, 'health') as health, patch.object(self.engine, 'fb') as fb:
+            with self.assertRaisesRegex(ValueError, 'another plan'):
+                self.engine.boot_ios(self.folder / 'new-build')
+            health.assert_not_called(); fb.assert_not_called()
+
+    def test_repeat_trial_keeps_candidate_and_restores_a_after_three_minutes(self):
+        from unittest.mock import Mock
+        self.engine.journal.update(phase='installed-verified', boot_test={'prefix_sha256': 'c' * 64})
+        self.engine.plan.update(bundle_offset=4096, bundle_bytes=4096, bundle_sha256='d' * 64)
+        self.engine.device = Mock()
+        self.engine.device.shell.side_effect = [('d' * 64 + '  -').encode(), b'trial-return-log']
+        candidate = self.folder / 'candidate'; candidate.mkdir(); (candidate / 'saved').write_bytes(b'original')
+        target = self.folder / 'new-build'
+        report = {'plan_sha256': self.engine.token, 'image_sha256': 'e' * 64, 'timed_runtime_seconds': 180}
+        with patch.object(self.engine, 'validate_build', return_value=report), \
+             patch.object(self.engine, 'health'), patch.object(self.engine, 'fb', return_value=b'k6789v1_64') as fb, \
+             patch.object(self.engine, 'wait') as wait, patch.object(self.engine, 'recover_a') as recover:
+            self.engine.boot_ios(target)
+        wait.assert_called_once_with('a', 540)
+        recover.assert_called_once_with()
+        self.assertEqual((candidate / 'saved').read_bytes(), b'original')
+        self.assertEqual((self.folder / 'last-ios-return.txt').read_bytes(), b'trial-return-log')
+        self.assertEqual([c.args for c in fb.call_args_list if c.args[0] == 'flash'],
+                         [('flash', 'boot_a', str(target.resolve() / 'boot-a-checkpoint.img'))])
+
     def test_verified_b_fallback_is_not_removed(self):
         self.engine.journal.update(operation='fallback', phase='fallback-verified', before='factory', after='fallback')
         with self.assertRaisesRegex(ValueError, 'Do not remove'):

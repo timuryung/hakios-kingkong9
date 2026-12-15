@@ -15,6 +15,20 @@
 #import <Foundation/Foundation.h>
 #import <QuartzCore/QuartzCore.h>
 #import <ImageIO/ImageIO.h>
+#include <TargetConditionals.h>
+#include <sys/sysctl.h>
+#include <unistd.h>
+
+static void
+runtime_report(const char *message)
+{
+	char line[400];
+	snprintf(line, sizeof(line), "!statusdiag: wallpaper-render %s", message);
+	puts(line + 1); fflush(stdout);
+#if TARGET_OS_IPHONE
+	sysctlbyname("kern.hakios.say", NULL, NULL, line, strlen(line));
+#endif
+}
 
 @interface CAPackage : NSObject
 + (instancetype)packageWithContentsOfURL:(NSURL *)url type:(NSString *)type options:(NSDictionary *)options
@@ -180,6 +194,11 @@ flatten_masks(CALayer *layer, CGFloat scale)
 int
 main(int argc, char **argv)
 {
+#if TARGET_OS_IPHONE
+	alarm(25); /* A failed asset decoder must not consume the native trial. */
+#endif
+	setvbuf(stdout, NULL, _IONBF, 0);
+	runtime_report("starting original system wallpaper render");
 	@autoreleasepool {
 		if (argc < 3) {
 			fprintf(stderr, "usage: render-ca-wallpaper WALLPAPER_DIR OUT.jpg [WIDTH HEIGHT [QUALITY]]\n");
@@ -187,7 +206,7 @@ main(int argc, char **argv)
 		}
 		NSString *dir = [NSString stringWithUTF8String:argv[1]];
 		size_t width = argc > 4 ? (size_t)atoi(argv[3]) : 0, height = argc > 4 ? (size_t)atoi(argv[4]) : 0;
-		NSArray *names = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:dir error:nil];
+		NSArray *names = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:dir error:NULL];
 		NSMutableArray *layers = [NSMutableArray array];
 
 		for (NSString *part in @[ @"_Background", @"_Foreground", @"_Floating" ]) {
@@ -220,9 +239,14 @@ main(int argc, char **argv)
 			width = (size_t)size.width;
 			height = (size_t)size.height;
 		}
+		if (width == 0 || height == 0 || width > 4096 || height > 4096) {
+			runtime_report("invalid output bounds"); return 1;
+		}
 		CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
 		CGContextRef context = CGBitmapContextCreate(NULL, width, height, 8, 0, space,
-		    kCGImageAlphaPremultipliedLast);
+		    kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+		CGColorSpaceRelease(space);
+		if (context == NULL) { runtime_report("bitmap allocation failed"); return 1; }
 		/* CALayer draws with its origin at the top left */
 		CGContextTranslateCTM(context, 0, (CGFloat)height);
 		CGContextScaleCTM(context, (CGFloat)width / size.width, -(CGFloat)height / size.height);
@@ -231,11 +255,29 @@ main(int argc, char **argv)
 			[layer renderInContext:context];
 		}
 		CGImageRef image = CGBitmapContextCreateImage(context);
+		/* A black/empty render must not be presented as a repaired wallpaper. */
+		const unsigned char *pixels = CGBitmapContextGetData(context);
+		size_t colored = 0, stride = CGBitmapContextGetBytesPerRow(context);
+		for (size_t y = 0; y < height; y++) {
+			for (size_t x = 0; x < width; x++) {
+				const unsigned char *p = pixels + y * stride + x * 4;
+				colored += p[0] > 16 || p[1] > 16 || p[2] > 16;
+			}
+		}
+		char detail[160];
+		snprintf(detail, sizeof(detail), "%zux%zu, %zu/%zu nonblack pixels", width, height, colored, width * height);
+		runtime_report(detail);
+		if (colored < width * height / 100 || image == NULL) {
+			runtime_report("refusing empty/black output"); return 1;
+		}
 		CGImageDestinationRef out = CGImageDestinationCreateWithURL((__bridge CFURLRef)[NSURL
 		    fileURLWithPath:[NSString stringWithUTF8String:argv[2]]], CFSTR("public.jpeg"), 1, NULL);
+		if (out == NULL) { runtime_report("cannot create output"); return 1; }
 		CGImageDestinationAddImage(out, image, (__bridge CFDictionaryRef)@{
 			(__bridge NSString *)kCGImageDestinationLossyCompressionQuality: @(argc > 5 ? atof(argv[5]) : 0.82) });
 		bool ok = CGImageDestinationFinalize(out);
+		runtime_report(ok ? "JPEG written" : "JPEG write failed");
+		CFRelease(out); CGImageRelease(image); CGContextRelease(context);
 		printf("render-ca-wallpaper: %zux%zu into %s: %s\n", width, height, argv[2], ok ? "written" : "FAILED");
 		return ok ? 0 : 1;
 	}

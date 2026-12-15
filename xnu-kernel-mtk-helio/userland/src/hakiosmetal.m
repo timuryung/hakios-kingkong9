@@ -596,6 +596,7 @@ gpu_param(io_connect_t gpu, uint32_t which, uint64_t *value)
 @interface HakiosMetalTexture : _MTLResource {
 	HakiosMetalDevice *_owner;
 	struct rwm_texture *_core; /* the texture, its shape, its surfaces: src/metal/texture.cpp */
+	HakiosMetalTexture *_parent; /* identity view: retains the owner of the shared core */
 	int _responsibleProcess;   /* as on the buffer: accounting, not behaviour */
 }
 @property (readonly) struct rwa_texture *mesaTexture;
@@ -2496,7 +2497,9 @@ rw_in_place(void *context, struct rwa_device *device, IOSurfaceRef surface, unsi
 
 - (void)dealloc
 {
-	if (_core != NULL) {
+	if (_parent != nil) {
+		[_parent release];
+	} else if (_core != NULL) {
 		rwm_texture_free(_core);
 	}
 	[super dealloc];
@@ -2547,7 +2550,7 @@ rw_in_place(void *context, struct rwa_device *device, IOSurfaceRef surface, unsi
 - (NSUInteger)usage                { return rwm_texture_shape(_core)->usage; }
 - (BOOL)isFramebufferOnly          { return NO; }
 - (BOOL)allowGPUOptimizedContents  { return NO; }
-- (id)parentTexture                { return nil; }
+- (id)parentTexture                { return _parent; }
 - (NSUInteger)parentRelativeLevel  { return 0; }
 - (NSUInteger)parentRelativeSlice  { return 0; }
 - (id)buffer                       { return nil; }
@@ -2642,29 +2645,46 @@ rw_in_place(void *context, struct rwa_device *device, IOSurfaceRef surface, unsi
 	return rwm_texture_read_depth(_core, origin, size, depth, stencil);
 }
 
-/* A view of a texture is another texture over the same memory, and the compiler library has
- * no call for that yet; nil is the honest answer, and it is better than a view that aliases
- * nothing. */
-- (id)newTextureViewWithPixelFormat:(NSUInteger)format { (void)format; return nil; }
+/* An identity view can share the exact core, including surface synchronization state.
+ * Keep its parent alive instead of copying pixels or freeing the core twice. Format
+ * reinterpretation and subresource views still need compiler-library support. */
+- (id)newTextureViewWithPixelFormat:(NSUInteger)format
+{
+	if (format != [self pixelFormat]) {
+		RW_ONCE("texture format reinterpretation is not implemented; nil\n");
+		return nil;
+	}
+	HakiosMetalTexture *view = [[HakiosMetalTexture alloc] init];
+	if (view != nil) {
+		view->_parent = [self retain];
+		view->_owner = _owner;
+		view->_core = _core;
+	}
+	return view;
+}
 
 /*
  * THE REST OF WHAT <MTLTexture>, <MTLTextureSPI>, <MTLResource> AND <MTLResourceSPI>
  * REQUIRE: 27 methods with no answer anywhere in this chain before this section. The same
  * three kinds as everywhere else -- served, true by construction, or refused out loud.
  *
- * The two view calls are the only ones here that hand nothing back, and they say so: a view
- * is a second texture over the first one's memory, and rwa has no call that makes one. A
- * view that aliased nothing would be found much later, by a picture that did not change.
+ * Only full-range identity views are served; changing format, type, subresource range or
+ * swizzle is explicitly refused until the backend can represent those differences.
  */
 - (id)newTextureViewWithPixelFormat:(NSUInteger)format
 			textureType:(NSUInteger)type
 			     levels:(NSRange)levels
 			     slices:(NSRange)slices
 {
-	(void)format; (void)type; (void)levels; (void)slices;
-	RW_ONCE("a texture view is not implemented (the compiler library has no "
-		"call that makes a second texture over the same memory); nil\n");
-	return nil;
+	NSUInteger faces = ([self textureType] == MTLTextureTypeCube ||
+	                    [self textureType] == MTLTextureTypeCubeArray) ? 6 : 1;
+	if (type != [self textureType] || levels.location != 0 ||
+	    levels.length != [self mipmapLevelCount] || slices.location != 0 ||
+	    slices.length != [self arrayLength] * faces) {
+		RW_ONCE("texture type/subresource views are not implemented; nil\n");
+		return nil;
+	}
+	return [self newTextureViewWithPixelFormat:format];
 }
 - (id)newTextureViewWithPixelFormat:(NSUInteger)format
 			textureType:(NSUInteger)type
@@ -2672,7 +2692,11 @@ rw_in_place(void *context, struct rwa_device *device, IOSurfaceRef surface, unsi
 			     slices:(NSRange)slices
 			    swizzle:(MTLTextureSwizzleChannels)swizzle
 {
-	(void)swizzle;
+	if (swizzle.red != MTLTextureSwizzleRed || swizzle.green != MTLTextureSwizzleGreen ||
+	    swizzle.blue != MTLTextureSwizzleBlue || swizzle.alpha != MTLTextureSwizzleAlpha) {
+		RW_ONCE("texture swizzle views are not implemented; nil\n");
+		return nil;
+	}
 	return [self newTextureViewWithPixelFormat:format textureType:type levels:levels
 					    slices:slices];
 }
@@ -2694,16 +2718,13 @@ rw_in_place(void *context, struct rwa_device *device, IOSurfaceRef surface, unsi
 					     MTLTextureSwizzleBlue, MTLTextureSwizzleAlpha);
 }
 - (unsigned int)swizzleKey { return 0; }   /* the key of "nothing is swizzled" */
-/* Nothing here is a view, so every texture is its own root, and nil is what Apple's own
- * resource answers for one that was allocated rather than derived. */
-- (id)rootResource { return nil; }
+/* Allocated resources have no parent; a view reports the original allocation. */
+- (id)rootResource { return _parent == nil ? nil : ([_parent rootResource] ?: _parent); }
 
 /*
  * True by construction, and each is a sentence about this driver rather than a shrug:
  *
- *   - nothing aliases: each texture is its own allocation of the compiler library's, there
- *     are no heaps, and -makeAliasable does nothing, so "does this overlap that" is NO for
- *     every pair, for certain;
+ *   - identity views alias exactly when their core pointers match; there are no heaps;
  *   - nothing is compressed: the library allocates surfaces with no lossless-compression
  *     metadata, so there is no compression and nothing to feed back;
  *   - nothing is sparse: there is no tail, so its size and its first mipmap are zero;
@@ -2711,16 +2732,24 @@ rw_in_place(void *context, struct rwa_device *device, IOSurfaceRef surface, unsi
  *     the attachment a pass draws into and -getBytes: reads back;
  *   - nothing is purgeable or incomplete, for the reason written over the buffer's pair.
  */
-- (BOOL)doesAliasResource:(id)resource { (void)resource; return NO; }
+- (BOOL)doesAliasResource:(id)resource
+{
+	return [resource isKindOfClass:[HakiosMetalTexture class]] &&
+	       [(HakiosMetalTexture *)resource hakiosCore] == _core;
+}
 - (BOOL)doesAliasAnyResources:(const id *)resources count:(NSUInteger)count
 {
-	(void)resources; (void)count;
+	for (NSUInteger i = 0; i < count; i++) {
+		if ([self doesAliasResource:resources[i]]) return YES;
+	}
 	return NO;
 }
 - (BOOL)doesAliasAllResources:(const id *)resources count:(NSUInteger)count
 {
-	(void)resources; (void)count;
-	return NO;
+	for (NSUInteger i = 0; i < count; i++) {
+		if (![self doesAliasResource:resources[i]]) return NO;
+	}
+	return YES;
 }
 - (BOOL)isCompressed             { return NO; }
 - (NSInteger)compressionFeedback { return 0; }
