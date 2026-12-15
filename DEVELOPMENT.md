@@ -52,9 +52,10 @@ Wi-Fi support is still a bring-up experiment. The checked-in work covers MediaTe
 | `wifi-download-v2` | The radio initialized, answered two ROM commands, accepted firmware, and indicated that it was ready. |
 | `wifi-capability-v1` | The running firmware returned a 452-byte TX15 response with 17 parsed capability fields. |
 | `wifi-listen-v3` | The phone scanned 41 channels and received 38 beacon frames; the firmware also reported 38. Frames can include repeats, and the listener did not record network names. |
-| `ufs-system-wlan-v4` | XNU attached `en0` and the station. The driver and `wifid` observed the interface, and a passive scan reported 15 access points. In the owner's latest Settings test, Wi-Fi remained gray and could not be tapped. |
+| `ufs-system-wlan-v4` | XNU attached `en0` and the station. The driver and `wifid` observed the interface, and a passive scan reported 15 access points. Settings was still unavailable in this earlier build. |
+| `ufs-system-wlan-v14` | The service and station were attached; the captured run recorded 12 scans across 41 channels and 28 networks heard. The owner separately confirmed joining a network and loading a web page. The automated capture itself has `join_reported=false` and `ip_connectivity_verified=false`, so the manual connectivity observation is not independently reflected in that trace. See the [sanitized v14 record](evidence/wifi-v14/README.md). |
 
-The driver scan is not the same as a usable Wi-Fi interface. Settings power-on, user-requested scans, association, DHCP and internet access have not been demonstrated. The installer keeps the handoff disabled, and this source snapshot does not provide a supported Wi-Fi image. Keep firmware, logs, and captures from the phone private.
+The v14 test returned to rooted Android A, verified the stock B boot-image hash and found the shared `super` partition unchanged. It did not boot B during that run. Host validation reused 101 cases from v5 and ran one new full-XNU return case; it was not a clean full-suite rerun. The installer does not enable this experimental Wi-Fi handoff, and this source snapshot does not provide a supported Wi-Fi image. Keep firmware, raw logs, and captures from the phone private.
 
 The offline tests model firmware packets, receive-ring ownership, scan parsing and Settings request dispatch. Passing those models does not prove the radio can be enabled from Settings. Do not enable the old MT6768 CONNSYS path unchanged on this board.
 

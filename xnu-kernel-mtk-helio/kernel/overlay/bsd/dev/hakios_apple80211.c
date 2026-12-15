@@ -687,13 +687,33 @@ static struct {
 	int last_error;
 } kinds[96];
 static unsigned kind_count;
+static unsigned daemon_queries, daemon_changes;
+
+/* Single-CPU return only. Never copy request data into the saved summary. */
+void kk9_apple80211_counts(void (*emit)(const char *));
+void
+kk9_apple80211_counts(void (*emit)(const char *))
+{
+	char line[112];
+	snprintf(line, sizeof(line), "KK9 WLAN: wifid reads %u writes %u\n", daemon_queries, daemon_changes);
+	emit(line);
+	for (unsigned i = 0; i < kind_count && i < sizeof(kinds) / sizeof(kinds[0]); ++i) {
+		snprintf(line, sizeof(line), "KK9 ioctl: %s %d calls %u answered %u error %d\n",
+		    kinds[i].set ? "set" : "get", kinds[i].type, kinds[i].times, kinds[i].answered, kinds[i].last_error);
+		emit(line);
+	}
+}
 
 static void
-note(const struct apple80211req *request, bool is_set, int error)
+note(const struct apple80211req *request, bool is_set, int error, bool from_daemon)
 {
 	unsigned i;
 
 	lck_mtx_lock(&apple80211_lock);
+	if (from_daemon) {
+		if (is_set) daemon_changes++;
+		else daemon_queries++;
+	}
 	for (i = 0; i < kind_count && !(kinds[i].type == request->req_type && kinds[i].set == is_set); i++) {
 	}
 	if (i < sizeof(kinds) / sizeof(kinds[0])) {
@@ -740,12 +760,12 @@ hakios_apple80211_ioctl(u_long command, void *data)
 	}
 	proc_selfname(who, sizeof(who));
 	error = is_set ? set(request, what, sizeof(what)) : get(request);
-	note(request, is_set, error);
+	note(request, is_set, error, !strcmp(who, "wifid"));
 	/* (a request that is repeated for ever is said a few hundred times) */
 	if (said < 800) {
 		said++;
 		printf("apple80211: %s %s %d (%s), value %d, %u bytes%s: %s", who, is_set ? "sets" : "gets", request->req_type,
-		    type_name(request->req_type), request->req_val, request->req_len, what, error == 0 ? "answered\n" : error ==
+		    type_name(request->req_type), request->req_val, request->req_len, "", error == 0 ? "answered\n" : error ==
 		    EOPNOTSUPP ? "REFUSED\n" : "");
 		if (error != 0 && error != EOPNOTSUPP) {
 			printf("error %d\n", error);

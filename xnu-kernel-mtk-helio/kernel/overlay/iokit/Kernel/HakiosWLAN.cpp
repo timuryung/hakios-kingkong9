@@ -32,12 +32,27 @@
 
 extern "C" void HakiosWLANStart(const char * interface, const uint8_t * address);
 
-class IO80211Controller : public IOService
+/* Follow the network controller hierarchy used by HakiOS BoardWLAN.
+ * MobileGestalt can locate the controller by the wlan node as well as by
+ * IONetworkController. configd continues to match IO80211Controller. */
+class IONetworkController : public IOService
+{
+	OSDeclareDefaultStructors(IONetworkController);
+};
+OSDefineMetaClassAndStructors(IONetworkController, IOService);
+
+class IOEthernetController : public IONetworkController
+{
+	OSDeclareDefaultStructors(IOEthernetController);
+};
+OSDefineMetaClassAndStructors(IOEthernetController, IONetworkController);
+
+class IO80211Controller : public IOEthernetController
 {
 	OSDeclareDefaultStructors(IO80211Controller);
 };
 
-OSDefineMetaClassAndStructors(IO80211Controller, IOService);
+OSDefineMetaClassAndStructors(IO80211Controller, IOEthernetController);
 
 class IONetworkInterface : public IOService
 {
@@ -103,12 +118,18 @@ HakiosWLANStart(const char * interface, const uint8_t * address)
 		IOLog("HakiosWLAN: cannot create the services\n");
 		return;
 	}
+	OSDictionary * match = IOService::nameMatching("wlan");
+	IOService * node = match ? IOService::copyMatchingService(match) : NULL;
+	OSSafeReleaseNULL(match);
 	if ((mac = OSData::withBytes(address, 6)) != NULL) {
 		controller->setProperty("IOMACAddress", mac);
+		if (node) node->setProperty("local-mac-address", mac);
 		mac->release();
 	}
 	controller->setProperty("IOBuiltin", true);
-	if ((controller = (IO80211Controller *) publish(controller, platform, "HakiosWLANController")) == NULL) {
+	controller = (IO80211Controller *) publish(controller, node ? node : platform, "HakiosWLANController");
+	OSSafeReleaseNULL(node);
+	if (!controller) {
 		wlan->release();
 		IOLog("HakiosWLAN: the controller did not start\n");
 		return;

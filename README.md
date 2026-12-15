@@ -21,7 +21,7 @@ This is a **source and development-evidence release**, not a universal flashable
 | Screen sleep | Black screen during sleep and normal wake confirmed |
 | GPU | Native Mali-G57 jobs and Mesa OpenGL triangle readback verified; owner reports smoother interaction |
 | Full graphics compatibility | Partial. Metal is not verified; the latest automated log did not independently identify the CoreAnimation GPU backend |
-| Wi-Fi | Experimental driver bring-up only. The radio scan path detected nearby networks, but the latest on-device test left the Settings switch gray and unavailable. Joining, DHCP and internet access are not working or verified. The installer keeps Wi-Fi disabled. See [development notes](DEVELOPMENT.md#wi-fi-development). |
+| Wi-Fi | Owner confirmed joining a network and loading a web page in the v14 phone test. The captured trace shows an active service, 12 scans and 28 networks heard, but does not record the join or IP result. This is a single experimental test; broader reliability is not established. See [development notes](DEVELOPMENT.md#wi-fi-development) and the [sanitized v14 record](evidence/wifi-v14/README.md). |
 | Bluetooth / cellular / camera / speaker audio | Not established for this port |
 | Charging / battery reporting inside iOS | Not established |
 | Android return | Tested timed return and restoration of normal rooted A; B boot hash and shared metadata prefix checked |
@@ -36,7 +36,7 @@ The reference interactive build is `checkpoint-54-avb-ufs-system-gpu-v9`, with a
 - [`DEVELOPMENT.md`](DEVELOPMENT.md): implementation map and reproduction limits.
 - [`SOURCE-PROVENANCE.json`](SOURCE-PROVENANCE.json): upstream commit, export changes and excluded material.
 
-The source snapshot contains later, disabled Wi-Fi experiments as development work. It is not claimed to reproduce the gpu-v9 image byte for byte. Follow the identified interactive build and its checks rather than choosing the newest diagnostic image.
+The source tree includes later Wi-Fi bring-up code and a sanitized v14 result summary; it contains no flashable Wi-Fi image or private firmware. It is not claimed to reproduce the gpu-v9 image byte for byte. Follow the identified interactive build and its checks rather than choosing the newest diagnostic image.
 
 ## Credits and licensing
 
